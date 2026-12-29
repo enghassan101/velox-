@@ -1,18 +1,23 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.hassanahmad.velox" android:versionCode="30500" android:versionName="3.5.0">
+    package="com.hassanahmad.velox" android:versionCode="40000" android:versionName="4.0.0">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="37"/>
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-feature android:name="android.hardware.location.gps" android:required="false"/>
     <application android:label="Velox" android:icon="@drawable/launcher" android:allowBackup="false"
-        android:usesCleartextTraffic="false" android:theme="@android:style/Theme.Material.NoActionBar">
-        <activity android:name="com.hassanahmad.velox.MainActivity" android:exported="true"
+        android:usesCleartextTraffic="false" android:enableOnBackInvokedCallback="true" android:theme="@android:style/Theme.Material.NoActionBar">
+        <activity android:name="com.hassanahmad.velox.MainActivity" android:exported="true" android:launchMode="singleTask"
             android:configChanges="keyboardHidden|orientation|screenSize|screenLayout|uiMode">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <service android:name="com.hassanahmad.velox.TripService" android:exported="false"
+            android:foregroundServiceType="location"/>
     </application>
 </manifest>

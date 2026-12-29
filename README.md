@@ -1,10 +1,10 @@
 # Velox GPS Speedometer
 
-A precise, minimal GPS speedometer. Live speed, trip distance, average and max speed, altitude, heading and trip time, straight from the phone's satellite positioning. It runs as a website, installs as a web app (PWA), and ships as an Android APK.
+A precise, minimal GPS speedometer. Live speed, trip distance, average and top speed, altitude, heading and trip time, straight from the phone's satellite positioning. Every trip is saved with its route, on the device only. It runs as a website, installs as a web app (PWA), and ships as an Android APK.
 
 ## Install on Android
 
-Download [velox-universal.apk](https://github.com/bilalahmad338141/velox-/releases/latest/download/velox-universal.apk) on the phone, tap **Install**, open **Velox** and tap **Start**. Allow precise location. It runs on Android 8 or later, Pixel 8 included, and needs a current Android System WebView. [Checksums](https://github.com/bilalahmad338141/velox-/releases/latest/download/SHA256SUMS)
+Download [velox-universal.apk](https://github.com/enghassan101/velox-/releases/latest/download/velox-universal.apk) on the phone, tap **Install**, open **Velox** and tap **Start**. Allow precise location. It runs on Android 8 or later, Pixel 8 included, and needs a current Android System WebView. [Checksums](https://github.com/enghassan101/velox-/releases/latest/download/SHA256SUMS)
 
 The APK bundles the web app, so it works offline from the first launch. It uses the package ID `com.hassanahmad.velox.preview`, so it installs next to the original app. An update of the original app needs its own signing key (see below).
 
@@ -20,7 +20,7 @@ The APK bundles the web app, so it works offline from the first launch. It uses 
 | `screenshots/` | Install screenshots (1080×2340) |
 | `.well-known/assetlinks.json` | Digital Asset Links for the original Android app |
 | `netlify.toml` | Netlify publish config and headers |
-| `android/` | Android WebView shell and build script |
+| `android/` | Android WebView shell, trip recording service and build script |
 | `tests/` | Browser and Android emulator tests |
 
 ## Tracking
@@ -29,17 +29,27 @@ The APK bundles the web app, so it works offline from the first launch. It uses 
 - Distance only grows once you move further than the GPS noise, so standing still adds nothing.
 - Speed comes from the GPS chip. When a phone gives none, Velox works it out from distance and time.
 - If no good fix arrives for 15 seconds, speed drops to 0 and the status shows **Signal lost**.
-- Average is trip distance divided by trip time, stops included.
+- Auto pause (on by default) leaves stops out of the trip time and the average. Turn it off in Settings to count them.
 - No IP lookup: location only comes from the device.
-- The needle sleeps when it has reached the current speed, so an idle screen does no drawing work.
+- The hand sleeps when it has reached the current speed, so an idle screen does no drawing work.
+
+## Trips
+
+- Stopping a trip saves it and opens it: route coloured by speed, speed over time (drag across it to find the spot on the route), distance, average, top speed, highest point, moving and total time.
+- Trips can be renamed, deleted and exported as GPX. Trips under 50 m are not kept.
+- Routes are drawn without a street map, so nothing about where you drive leaves the device. Trips live in the browser's IndexedDB: clearing site data or uninstalling the app deletes them, so export what you want to keep.
+- The Android app records in a foreground service, so routes have no gaps with the screen off or another app in front. Browsers pause location in the background, so keep the web app on screen.
+- A trip cut short by a crash or a closed app is saved on the next launch.
 
 ## Design
 
-- Dark: AMOLED black `#000000`. Light: background `#F3F4F6`. Dial colours: Glacier, Platinum, Jade.
-- Type: Barlow Condensed for text (or the system font, in Settings) and Bebas Neue for numbers. Speed, stats and the logo are slanted for an italic look, in both dial and minimal views.
-- Tap the GPS pill for accuracy, fix rate, altitude and position. The Android app adds satellites used and seen, signal strength and constellations. When location is off or blocked, the pill opens the right settings.
+- A black and white instrument with one signal orange hand. Orange only marks what is live or active, red is kept for the speed alert, and routes run from grey (slow) to orange (fast).
+- Two themes: dark (`#000000`, true black for OLED) and white (`#FFFFFF`), or follow the phone.
+- Type: Barlow Condensed for text (or the system font, in Settings) and Bebas Neue for numbers. Live numbers and the logo are slanted.
+- Turn the phone sideways for a two column layout that suits a car mount.
+- Tap the GPS status for accuracy, fix rate, altitude and position. The Android app adds satellites used and seen, signal strength and constellations. When location is off or blocked, it opens the right settings.
 - Motion uses one ease curve and honours reduced motion.
-- Hold the main button to stop a trip, so a stray tap while driving can't end it. Swipe the dial to change units. Tap the speed for the minimal view.
+- Hold the main button to stop a trip, so a stray tap while driving can't end it. Tap the unit or swipe the dial to change units. Tap the speed for the minimal view.
 
 ## Run the web app
 

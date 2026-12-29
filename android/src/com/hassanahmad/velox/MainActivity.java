@@ -28,6 +28,8 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Toast;
+import android.window.OnBackInvokedDispatcher;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -35,11 +37,14 @@ import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 
-/** Hosts the bundled Velox web app offline and lends it Android location and wake lock. */
+/** Hosts the bundled Velox web app offline and lends it Android location, trip recording and wake lock. */
 public final class MainActivity extends Activity {
     private static final String HOST = "velox.local";
-    private static final int LOCATION_REQUEST = 41;
+    private static final int LOCATION_REQUEST = 41, RECORD_REQUEST = 42, NOTIFY_REQUEST = 43, SAVE_REQUEST = 44;
+    private String pendingFile;
     private WebView web;
     private String pendingOrigin;
     private GeolocationPermissions.Callback pendingCallback;
@@ -111,8 +116,18 @@ public final class MainActivity extends Activity {
         });
         if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
         hideSystemBars();
+        if (Build.VERSION.SDK_INT >= 33) registerBack();
         web.loadUrl("https://" + HOST + "/index.html");
     }
+
+    private void registerBack() {
+        getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::goBack);
+    }
+    /** Back closes the open page or sheet first; on the drive screen it leaves the app running. */
+    private void goBack() {
+        web.evaluateJavascript("!!(window.veloxBack && veloxBack())", handled -> { if (!"true".equals(handled)) moveTaskToBack(true); });
+    }
+    private void pull() { web.evaluateJavascript("window.veloxPull && veloxPull()", null); }
 
     private void hideSystemBars() {
         if (Build.VERSION.SDK_INT >= 30) {
@@ -201,15 +216,18 @@ public final class MainActivity extends Activity {
     private static boolean isLocal(Uri uri) {
         return "https".equals(uri.getScheme()) && HOST.equals(uri.getAuthority());
     }
+    private boolean hasPrecise() {
+        return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+    }
     private boolean hasLocation() {
-        return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        return hasPrecise()
             || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
     }
 
     /** Listens to the GNSS chip so the GPS panel can show satellites. Needs precise location. */
     private void watchSatellites() {
         if (gnssCallback != null || locations == null) return;
-        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return;
+        if (!hasPrecise()) return;
         gnssCallback = new GnssStatus.Callback() {
             @Override public void onSatelliteStatusChanged(GnssStatus status) {
                 try {
@@ -252,6 +270,38 @@ public final class MainActivity extends Activity {
             runOnUiThread(MainActivity.this::watchSatellites);
             return gnssJson;
         }
+        /** "ok", "ask" (veloxPermission follows) or "unsupported" (the page uses web location). */
+        @JavascriptInterface public String startRecording(String startMs) {
+            if (locations == null || !locations.getAllProviders().contains(LocationManager.GPS_PROVIDER)) return "unsupported";
+            if (!hasPrecise()) {
+                String[] wanted = Build.VERSION.SDK_INT >= 33
+                    ? new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.POST_NOTIFICATIONS}
+                    : new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION};
+                runOnUiThread(() -> requestPermissions(wanted, RECORD_REQUEST));
+                return "ask";
+            }
+            try {
+                TripService.begin(MainActivity.this, Long.parseLong(startMs));
+                startForegroundService(new Intent(MainActivity.this, TripService.class));
+            } catch (IOException | RuntimeException e) { return "unsupported"; }
+            askNotificationsOnce();
+            return "ok";
+        }
+        @JavascriptInterface public void stopRecording() { stopService(new Intent(MainActivity.this, TripService.class)); }
+        @JavascriptInterface public void clearRecording() { TripService.clear(MainActivity.this); }
+        @JavascriptInterface public boolean isRecording() { return TripService.running; }
+        @JavascriptInterface public String recordingStart() { return String.valueOf(TripService.startTime(MainActivity.this)); }
+        @JavascriptInterface public String fixes(int from) { return TripService.from(MainActivity.this, from); }
+        /** Lets the user pick where to save an exported trip. */
+        @JavascriptInterface public void saveFile(String name, String text) {
+            runOnUiThread(() -> {
+                pendingFile = text;
+                try {
+                    startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType("application/gpx+xml").putExtra(Intent.EXTRA_TITLE, name), SAVE_REQUEST);
+                } catch (RuntimeException e) { toast("No app can save files on this phone"); }
+            });
+        }
         @JavascriptInterface public boolean locationEnabled() {
             if (locations == null) return true;
             if (Build.VERSION.SDK_INT >= 28) return locations.isLocationEnabled();
@@ -273,19 +323,51 @@ public final class MainActivity extends Activity {
         }
     }
 
+    /** Recording works without notifications, so ask a single time for people updating from 3.x. */
+    private void askNotificationsOnce() {
+        if (Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return;
+        if (getPreferences(MODE_PRIVATE).getBoolean("asked-notifications", false)) return;
+        getPreferences(MODE_PRIVATE).edit().putBoolean("asked-notifications", true).apply();
+        runOnUiThread(() -> requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, NOTIFY_REQUEST));
+    }
+    private void toast(String text) { Toast.makeText(this, text, Toast.LENGTH_SHORT).show(); }
+    @Override protected void onActivityResult(int code, int result, Intent data) {
+        super.onActivityResult(code, result, data);
+        if (code != SAVE_REQUEST) return;
+        String text = pendingFile;
+        pendingFile = null;
+        if (result != RESULT_OK || data == null || data.getData() == null || text == null) return;
+        try (OutputStream out = getContentResolver().openOutputStream(data.getData())) {
+            out.write(text.getBytes(StandardCharsets.UTF_8));
+            toast("Trip exported");
+        } catch (IOException | RuntimeException e) { toast("Could not save the file"); }
+    }
+
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
+        if (code == RECORD_REQUEST) {
+            // Asked together with location, so don't ask again
+            getPreferences(MODE_PRIVATE).edit().putBoolean("asked-notifications", true).apply();
+            web.evaluateJavascript("window.veloxPermission && veloxPermission(" + hasPrecise() + ")", null);
+            return;
+        }
         if (code != LOCATION_REQUEST || pendingCallback == null) return;
         pendingCallback.invoke(pendingOrigin, hasLocation(), false);
         pendingCallback = null;
         pendingOrigin = null;
     }
+    @Override protected void onStart() {
+        super.onStart();
+        TripService.onFix = this::pull;
+        pull(); // catch up on what was recorded in the background
+    }
     @Override protected void onStop() {
+        TripService.onFix = null;
         stopSatellites();
         super.onStop();
     }
     @Override public void onBackPressed() {
-        if (web.canGoBack()) web.goBack(); else super.onBackPressed();
+        goBack();
     }
     @Override protected void onDestroy() {
         web.removeJavascriptInterface("VeloxAndroid");

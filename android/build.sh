@@ -8,9 +8,10 @@ bt="$ANDROID_HOME/build-tools/37.0.0"
 out="${VELOX_OUT:-$PWD/build/android}"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-mkdir -p "$out" "$work"/{assets,res/drawable-nodpi,classes,dex}
+mkdir -p "$out" "$work"/{assets,res/drawable-nodpi,gen,classes,dex}
 cp index.html manifest.json "$work/assets/"
 cp -R icons fonts "$work/assets/"
+cp -R android/res/. "$work/res/"
 cp icons/icon-192.png "$work/res/drawable-nodpi/launcher.png"
 app_id=com.hassanahmad.velox.preview
 if [[ -n "${VELOX_KEYSTORE:-}" ]]; then
@@ -29,12 +30,12 @@ fi
 export VELOX_KEY_PASS="${VELOX_KEY_PASS:-$VELOX_STORE_PASS}"
 "$bt/aapt2" compile --dir "$work/res" -o "$work/resources.zip"
 "$bt/aapt2" link -I "$sdk" --manifest android/AndroidManifest.xml --rename-manifest-package "$app_id" \
-  -A "$work/assets" -o "$work/base.apk" "$work/resources.zip"
-sourcefile=android/src/com/hassanahmad/velox/MainActivity.java
+  -A "$work/assets" --java "$work/gen" -o "$work/base.apk" "$work/resources.zip"
+mapfile -t sources < <(find android/src "$work/gen" -name '*.java')
 if [[ -n "${ECJ_JAR:-}" ]]; then
-  java -jar "$ECJ_JAR" -1.8 -proc:none -bootclasspath "$sdk:$bt/core-lambda-stubs.jar" -d "$work/classes" "$sourcefile"
+  java -jar "$ECJ_JAR" -1.8 -proc:none -bootclasspath "$sdk:$bt/core-lambda-stubs.jar" -d "$work/classes" "${sources[@]}"
 else
-  javac -source 8 -target 8 -bootclasspath "$sdk:$bt/core-lambda-stubs.jar" -d "$work/classes" "$sourcefile"
+  javac -source 8 -target 8 -bootclasspath "$sdk:$bt/core-lambda-stubs.jar" -d "$work/classes" "${sources[@]}"
 fi
 mapfile -t classes < <(find "$work/classes" -name '*.class' | sort)
 "$bt/d8" --min-api 26 --lib "$sdk" --output "$work/dex" "${classes[@]}"

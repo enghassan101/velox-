@@ -7,7 +7,7 @@
   "scope": "./",
   "display": "standalone",
   "display_override": ["fullscreen", "standalone"],
-  "orientation": "portrait",
+  "orientation": "any",
   "background_color": "#000000",
   "theme_color": "#000000",
   "categories": ["utilities", "navigation", "travel"],
@@ -24,8 +24,8 @@
     { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
   ],
   "screenshots": [
-    { "src": "screenshots/dark.png",    "sizes": "1080x2340", "type": "image/png", "form_factor": "narrow", "label": "Live speed on the gauge" },
-    { "src": "screenshots/minimal.png", "sizes": "1080x2340", "type": "image/png", "form_factor": "narrow", "label": "Minimal view" },
-    { "src": "screenshots/light.png",   "sizes": "1080x2340", "type": "image/png", "form_factor": "narrow", "label": "Light appearance" }
+    { "src": "screenshots/dark.png",    "sizes": "1080x2340", "type": "image/png", "form_factor": "narrow", "label": "Live speed on the dial" },
+    { "src": "screenshots/trip.png", "sizes": "1080x2340", "type": "image/png", "form_factor": "narrow", "label": "Saved route and speed" },
+    { "src": "screenshots/light.png",   "sizes": "1080x2340", "type": "image/png", "form_factor": "narrow", "label": "White theme" }
   ]
 }
