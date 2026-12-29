@@ -74,6 +74,12 @@ jobs:
           trap 'kill "$emulator_pid" 2>/dev/null || true' EXIT
           timeout 240 bash -c 'adb wait-for-device && until [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" == 1 ]]; do sleep 2; done' || { tail -60 "$RUNNER_TEMP/emulator.log"; exit 1; }
           VELOX_APK=build/android/velox-universal.apk python3 tests/android.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: velox-screens
+          path: build/screens
+          if-no-files-found: ignore
   release:
     if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.release)
     needs: [package, android-runtime]

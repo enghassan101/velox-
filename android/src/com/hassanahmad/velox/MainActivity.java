@@ -2,6 +2,7 @@ package com.hassanahmad.velox;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.NotificationManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
@@ -45,6 +46,7 @@ public final class MainActivity extends Activity {
     private static final String HOST = "velox.local";
     private static final int LOCATION_REQUEST = 41, RECORD_REQUEST = 42, NOTIFY_REQUEST = 43, SAVE_REQUEST = 44;
     private String pendingFile;
+    private volatile String insets = "";
     private WebView web;
     private String pendingOrigin;
     private GeolocationPermissions.Callback pendingCallback;
@@ -95,24 +97,24 @@ public final class MainActivity extends Activity {
             ? ((VibratorManager) getSystemService(VIBRATOR_MANAGER_SERVICE)).getDefaultVibrator()
             : (Vibrator) getSystemService(VIBRATOR_SERVICE);
         // Full screen: status and navigation bars hide; a swipe from the edge shows them briefly.
-        // Only the camera cutout is kept clear, so nothing draws under the hole punch.
         if (Build.VERSION.SDK_INT >= 28) {
             WindowManager.LayoutParams lp = getWindow().getAttributes();
             lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
             getWindow().setAttributes(lp);
         }
-        web.setOnApplyWindowInsetsListener((v, insets) -> {
-            int top = 0, left = 0, right = 0;
+        // The bars are hidden but their space stays free: they come back on a swipe, and the camera sits there
+        web.setOnApplyWindowInsetsListener((v, in) -> {
+            int left, top, right, bottom;
             if (Build.VERSION.SDK_INT >= 30) {
-                android.graphics.Insets cut = insets.getInsetsIgnoringVisibility(WindowInsets.Type.displayCutout());
-                top = cut.top; left = cut.left; right = cut.right;
-            } else if (Build.VERSION.SDK_INT >= 28 && insets.getDisplayCutout() != null) {
-                top = insets.getDisplayCutout().getSafeInsetTop();
-                left = insets.getDisplayCutout().getSafeInsetLeft();
-                right = insets.getDisplayCutout().getSafeInsetRight();
+                android.graphics.Insets i = in.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                left = i.left; top = i.top; right = i.right; bottom = i.bottom;
+            } else {
+                left = in.getStableInsetLeft(); top = in.getStableInsetTop(); right = in.getStableInsetRight(); bottom = in.getStableInsetBottom();
             }
-            v.setPadding(left, top, right, 0);
-            return insets;
+            float d = getResources().getDisplayMetrics().density;
+            insets = Math.round(top / d) + "," + Math.round(right / d) + "," + Math.round(bottom / d) + "," + Math.round(left / d);
+            web.evaluateJavascript("window.veloxInsets && veloxInsets(" + insets + ")", null);
+            return in;
         });
         if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
         hideSystemBars();
@@ -287,6 +289,29 @@ public final class MainActivity extends Activity {
             askNotificationsOnce();
             return "ok";
         }
+        @JavascriptInterface public String insets() { return insets; }
+        @JavascriptInterface public void setPin(String mode, String unit, double perMs, double limitMs) {
+            runOnUiThread(() -> TripService.setPin(mode, unit, perMs, limitMs));
+        }
+        /** Whether a way of pinning the speed works now: "ok", "ask" (askPin opens the setting) or "unsupported". */
+        @JavascriptInterface public String pinState(String mode) {
+            if ("float".equals(mode)) return Settings.canDrawOverlays(MainActivity.this) ? "ok" : "ask";
+            if (Build.VERSION.SDK_INT < 36) return "unsupported";
+            NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            return nm.areNotificationsEnabled() && nm.canPostPromotedNotifications() ? "ok" : "ask";
+        }
+        @JavascriptInterface public void askPin(String mode) {
+            runOnUiThread(() -> {
+                Uri app = Uri.parse("package:" + getPackageName());
+                NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+                Intent ask = "float".equals(mode) ? new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, app)
+                    : new Intent(nm.areNotificationsEnabled() && Build.VERSION.SDK_INT >= 36
+                        ? Settings.ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS : Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+                try { startActivity(ask); }
+                catch (RuntimeException e) { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app)); }
+            });
+        }
         @JavascriptInterface public void stopRecording() { stopService(new Intent(MainActivity.this, TripService.class)); }
         @JavascriptInterface public void clearRecording() { TripService.clear(MainActivity.this); }
         @JavascriptInterface public boolean isRecording() { return TripService.running; }
@@ -359,10 +384,12 @@ public final class MainActivity extends Activity {
     @Override protected void onStart() {
         super.onStart();
         TripService.onFix = this::pull;
+        TripService.refreshPin();
         pull(); // catch up on what was recorded in the background
     }
     @Override protected void onStop() {
         TripService.onFix = null;
+        TripService.refreshPin();
         stopSatellites();
         super.onStop();
     }

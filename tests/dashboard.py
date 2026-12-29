@@ -56,6 +56,7 @@ with sync_playwright() as playwright:
     page.goto(url)
     page.clock.run_for(1000)
     go = page.locator("#go")
+    assert not page.locator("#last").is_visible() and not page.locator("#pin-row").is_visible()
     assert not page.locator("#cta").is_visible()
 
     # Live speed reaches the dial quickly, no GPS-interval lag
@@ -200,6 +201,14 @@ with sync_playwright() as playwright:
     page.clock.run_for(1500)
     assert page.locator("#speed").text_content() == "216"
     time.sleep(1)  # CSS transitions run in real time
+    # The Android app reports the space of its hidden status and gesture bars
+    page.set_viewport_size({"width": 412, "height": 915})
+    page.evaluate("veloxInsets(50, 0, 24, 0)")
+    page.clock.run_for(100)
+    assert page.locator(".top").bounding_box()["y"] >= 58
+    note = page.locator("#note").bounding_box()
+    assert note["y"] + note["height"] <= 915 - 24
+    page.evaluate("veloxInsets(0, 0, 0, 0)")
     for width, height in [(320, 568), (360, 640), (393, 851), (412, 915), (768, 1024), (1024, 850), (568, 320), (740, 360), (915, 412)]:
         page.set_viewport_size({"width": width, "height": height})
         page.clock.run_for(100)

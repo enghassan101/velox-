@@ -36,6 +36,7 @@ The APK bundles the web app, so it works offline from the first launch. It uses 
 ## Trips
 
 - Stopping a trip saves it and opens it: route coloured by speed, speed over time (drag across it to find the spot on the route), distance, average, top speed, highest point, moving and total time.
+- Pin speed (Android app) keeps the current speed in sight when you leave Velox during a trip: as a live chip in the status bar (Android 16 or later), or as a small floating pill you can drag anywhere. Tap it to come back.
 - Trips can be renamed, deleted and exported as GPX. Trips under 50 m are not kept.
 - Routes are drawn without a street map, so nothing about where you drive leaves the device. Trips live in the browser's IndexedDB: clearing site data or uninstalling the app deletes them, so export what you want to keep.
 - The Android app records in a foreground service, so routes have no gaps with the screen off or another app in front. Browsers pause location in the background, so keep the web app on screen.

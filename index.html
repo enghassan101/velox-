@@ -45,6 +45,10 @@
   --font:'Barlow Condensed','Arial Narrow',system-ui,sans-serif;
   --num:'Bebas Neue','Arial Narrow',Impact,sans-serif;
   --slant:skewX(-9deg);
+  /* Space for the status bar, camera and gesture bar. The Android app sets --app-*: it hides
+     the system bars, and env() reads zero while they are hidden. */
+  --in-top:max(env(safe-area-inset-top),var(--app-top,0px)); --in-right:max(env(safe-area-inset-right),var(--app-right,0px));
+  --in-bottom:max(env(safe-area-inset-bottom),var(--app-bottom,0px)); --in-left:max(env(safe-area-inset-left),var(--app-left,0px));
 }
 [data-theme="dark"]{
   --bg:#000000; --surface:#0F0F0E; --raised:#1D1D1B;
@@ -87,7 +91,7 @@ button{font:inherit;color:inherit;letter-spacing:inherit;background:none;border:
 .app{
   height:100%;max-width:480px;margin:0 auto;display:grid;
   grid-template:auto minmax(0,1fr) auto auto/minmax(0,1fr);grid-template-areas:"top" "stage" "dock" "note";
-  padding:calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + 20px) calc(env(safe-area-inset-bottom) + 10px) calc(env(safe-area-inset-left) + 20px);
+  padding:calc(var(--in-top) + 12px) calc(var(--in-right) + 20px) calc(var(--in-bottom) + 10px) calc(var(--in-left) + 20px);
 }
 .top{grid-area:top;display:flex;align-items:center;justify-content:space-between;height:48px}
 .brand{display:flex;align-items:center;gap:9px;font-family:var(--num);font-size:26px;letter-spacing:.06em}
@@ -185,7 +189,6 @@ body.paused .cta.holding .dot{border-color:#0C0C0B}
 body.paused .cta .time{color:var(--text-2)}
 .last{display:flex;align-items:center;gap:16px;width:100%;min-height:84px;padding:14px 4px;text-align:left;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .last:active,.trip:active{opacity:.6}
-.last p{font-size:16px;color:var(--text-2);line-height:1.4}
 .note{grid-area:note;min-height:32px;padding-top:9px;text-align:center;font-size:15px;color:var(--text-2)}
 .note.err{color:var(--bad)}
 
@@ -202,7 +205,7 @@ body.paused .cta .time{color:var(--text-2)}
 .page{
   position:fixed;inset:0;z-index:10;background:var(--bg);overflow-y:auto;overscroll-behavior:contain;
   transform:translateX(100%);visibility:hidden;transition:transform .45s var(--ease),visibility 0s .45s;
-  padding:calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + 20px) calc(env(safe-area-inset-bottom) + 32px) calc(env(safe-area-inset-left) + 20px);
+  padding:calc(var(--in-top) + 12px) calc(var(--in-right) + 20px) calc(var(--in-bottom) + 32px) calc(var(--in-left) + 20px);
 }
 .page.open{transform:none;visibility:visible;transition:transform .45s var(--ease),visibility 0s}
 .page:focus,.sheet:focus{outline:none}
@@ -253,7 +256,7 @@ body.paused .cta .time{color:var(--text-2)}
 .sheet{
   position:fixed;z-index:21;left:50%;bottom:0;width:100%;max-width:480px;max-height:min(90%,760px);overflow-y:auto;overscroll-behavior:contain;
   transform:translate(-50%,105%);visibility:hidden;transition:transform .42s cubic-bezier(.2,.9,.25,1),visibility 0s .42s;
-  background:var(--surface);border-radius:28px 28px 0 0;padding:10px 22px calc(env(safe-area-inset-bottom) + 22px);
+  background:var(--surface);border-radius:28px 28px 0 0;padding:10px 22px calc(var(--in-bottom) + 22px);
 }
 .sheet.open{transform:translate(-50%,0);visibility:visible;transition:transform .42s cubic-bezier(.2,.9,.25,1),visibility 0s}
 .grab{width:38px;height:4px;border-radius:4px;background:var(--line-2);margin:0 auto 12px}
@@ -290,7 +293,7 @@ body.paused .cta .time{color:var(--text-2)}
 
 /* ── Toast ──────────────────────────────────────────────── */
 .toast{
-  position:fixed;z-index:9;left:50%;bottom:calc(env(safe-area-inset-bottom) + 150px);transform:translate(-50%,16px);opacity:0;visibility:hidden;
+  position:fixed;z-index:9;left:50%;bottom:calc(var(--in-bottom) + 150px);transform:translate(-50%,16px);opacity:0;visibility:hidden;
   display:flex;align-items:center;gap:8px;padding:7px 7px 7px 18px;border-radius:999px;background:var(--raised);
   box-shadow:inset 0 0 0 1px var(--line-2),0 10px 40px rgba(0,0,0,.25);font-size:15px;white-space:nowrap;transition:opacity .45s var(--ease),transform .5s var(--spring);
 }
@@ -365,7 +368,7 @@ body.tracking .toast{display:none}
   </section>
 
   <div class="dock">
-    <button class="last" id="last"></button>
+    <button class="last" id="last" hidden></button>
     <div class="panel">
       <section class="stats" aria-label="Trip">
         <div class="stat"><span class="cap">Distance</span><span class="num"><span id="stat-dist">0.00</span><small id="dist-unit">km</small></span></div>
@@ -434,6 +437,14 @@ body.tracking .toast{display:none}
   <div class="row">
     <div class="row-l">Auto pause<span>Time and average skip stops</span></div>
     <button class="switch" data-switch="autopause" role="switch" aria-label="Auto pause"></button>
+  </div>
+  <div class="row" id="pin-row" hidden>
+    <div class="row-l">Pin speed<span id="pin-hint"></span></div>
+    <div class="seg" role="radiogroup" aria-label="Pin speed" data-setting="pin">
+      <button role="radio" data-v="off">Off</button>
+      <button role="radio" data-v="chip" id="pin-chip">Bar</button>
+      <button role="radio" data-v="float">Float</button>
+    </div>
   </div>
   <h3 class="cap">Look</h3>
   <div class="row">
@@ -521,6 +532,9 @@ let themePref = store.get('theme', 'system'); if (!['system', 'dark', 'light'].i
 let fontPref = store.get('font', 'velox') === 'system' ? 'system' : 'velox';
 const flags = { wake: store.get('wake', '1') === '1', haptics: store.get('haptics', '1') === '1', autopause: store.get('autopause', '1') === '1' };
 let limitMS = parseFloat(store.get('limit', '0')) || 0;
+
+// Speed shown outside the app: 'chip' in the status bar (Android 16+), 'float' over other apps
+let pinMode = store.get('pin', '');
 
 const toDisplay = ms => Math.round(UNITS[unit].conv(ms));
 const fmtDist = km => { const d = UNITS[unit].distConv(km); return d < 100 ? d.toFixed(2) : d.toFixed(1); };
@@ -1012,7 +1026,7 @@ async function requestWake() {
 }
 function releaseWake() { androidCall('keepAwake', 0, false); if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; } }
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') { if (tracking) { requestWake(); window.veloxPull(); } }
+  if (document.visibilityState === 'visible') { syncPin(); if (tracking) { requestWake(); window.veloxPull(); } }
   else saveDraft();
 });
 
@@ -1075,9 +1089,8 @@ let lastMeta = null;
 async function refreshLast() {
   try { lastMeta = (await listTrips())[0] || null; } catch (e) { lastMeta = null; }
   const b = $('last');
-  b.disabled = !lastMeta;
+  b.hidden = !lastMeta;
   if (lastMeta) fillTrip(b, lastMeta, 'Last trip · ' + fmtDur(lastMeta.moving));
-  else b.replaceChildren(el('p', '', 'Every trip is saved here with its route. Trips stay on this device.'));
 }
 $('last').addEventListener('click', () => { if (lastMeta) openTrip(lastMeta); });
 
@@ -1230,7 +1243,9 @@ function setUnit(u, animate) {
   needleSpeed = UNITS[unit].conv(targetSpeedMS());
   lastShown = -1;
   render(needleSpeed); buildDial(animate && changed);
-  refreshStats(); renderLimit();
+  // Keep the alert on a round number in the new unit
+  if (changed && limitMS > 0) { const n = UNITS[u]; limitMS = Math.max(n.step, Math.round(n.conv(limitMS) / n.step) * n.step) / n.conv(1); store.set('limit', limitMS); }
+  refreshStats(); renderLimit(); syncPin();
   if (changed) refreshLast();
 }
 function nextUnit(dir) { setUnit(UNIT_ORDER[(UNIT_ORDER.indexOf(unit) + dir + 3) % 3], true); haptic('select'); }
@@ -1271,7 +1286,7 @@ function stepLimit(dir) {
   else v = Math.round(u.conv(limitMS) / u.step) * u.step + dir * u.step;
   v = Math.min(top, v);
   limitMS = v <= 0 ? 0 : v / u.conv(1);
-  store.set('limit', limitMS); renderLimit(); checkLimit(needleSpeed); haptic(limitMS > 0 ? 'detent' : 'off');
+  store.set('limit', limitMS); renderLimit(); syncPin(); checkLimit(needleSpeed); haptic(limitMS > 0 ? 'detent' : 'off');
 }
 $('lim-up').addEventListener('click', () => stepLimit(1));
 $('lim-dn').addEventListener('click', () => stepLimit(-1));
@@ -1283,6 +1298,7 @@ document.querySelectorAll('[data-setting]').forEach(seg => seg.addEventListener(
   const b = e.target.closest('button'); if (!b) return; haptic('select');
   const k = seg.dataset.setting, v = b.dataset.v;
   if (k === 'unit') { setUnit(v, true); return; }
+  if (k === 'pin') { pinMode = v; store.set('pin', v); syncPin(); if (v !== 'off' && androidCall('pinState', 'ok', v) === 'ask') androidCall('askPin', 0, v); return; }
   store.set(k, v);
   if (k === 'view') { viewMode = v; applyView(); }
   if (k === 'theme') { themePref = v; applyTheme(); }
@@ -1294,6 +1310,19 @@ document.querySelectorAll('[data-switch]').forEach(b => b.addEventListener('clic
   if (k === 'wake') { if (!flags.wake) releaseWake(); else if (tracking) requestWake(); }
   if (k === 'autopause') updateClock();
 }));
+
+/* ── Pinned speed (Android app) ────────────────────────── */
+function syncPin() {
+  if (!A || !A.setPin) return;
+  const chip = androidCall('pinState', 'unsupported', 'chip');
+  if (!['off', 'chip', 'float'].includes(pinMode) || (pinMode === 'chip' && chip === 'unsupported')) pinMode = chip === 'unsupported' ? 'off' : 'chip';
+  const blocked = pinMode !== 'off' && androidCall('pinState', 'ok', pinMode) === 'ask';
+  $('pin-row').hidden = false; $('pin-chip').hidden = chip === 'unsupported';
+  setText('pin-hint', blocked ? (pinMode === 'chip' ? 'Allow live notifications' : 'Allow display over apps')
+    : { off: 'When you leave Velox', chip: 'In the status bar', float: 'Over other apps' }[pinMode]);
+  syncSeg('pin', pinMode);
+  androidCall('setPin', 0, pinMode, UNITS[unit].label, UNITS[unit].conv(1), limitMS);
+}
 
 /* ── GPS panel ─────────────────────────────────────────── */
 function locationOff() { return androidCall('locationEnabled', true) === false; }
@@ -1373,6 +1402,8 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:' && !A) {
 }
 
 /* ── Init ──────────────────────────────────────────────── */
+window.veloxInsets = (...px) => ['top', 'right', 'bottom', 'left'].forEach((k, i) => document.documentElement.style.setProperty('--app-' + k, px[i] + 'px'));
+const insets = androidCall('insets', ''); if (insets) window.veloxInsets(...insets.split(','));
 applyTheme(); applyView(); applyFont(); syncSwitches();
 setRing(IDLE.r, IDLE.w, IDLE.gap);
 buildTicks(); setUnit(unit, false);
