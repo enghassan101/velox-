@@ -155,7 +155,7 @@ body.minimal .meter.live>svg{opacity:0;transform:scale(.94)}
 body.minimal .speed{font-size:62cqw}
 
 /* ── Dock: last trip when idle, live stats while driving ── */
-.dock{grid-area:dock;display:grid;align-items:end}
+.dock{grid-area:dock;display:grid;grid-template-columns:minmax(0,1fr);align-items:end}
 .dock>*{grid-area:1/1;transition:opacity .4s var(--ease),transform .5s var(--ease),visibility 0s}
 .panel{opacity:0;visibility:hidden;transform:translateY(14px)}
 body.tracking .panel{opacity:1;visibility:visible;transform:none}
@@ -167,22 +167,22 @@ body.tracking .last{opacity:0;visibility:hidden;transform:translateY(14px)}
 .stat .num{font-size:46px}
 .cta{
   --hold:0;width:100%;height:64px;margin-top:16px;border-radius:999px;position:relative;overflow:hidden;isolation:isolate;
-  display:flex;align-items:center;justify-content:space-between;padding:0 26px;
+  display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 22px;white-space:nowrap;
   background:var(--surface);box-shadow:inset 0 0 0 1px var(--line-2);
   font-size:17px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;transition:transform .35s var(--spring);touch-action:none;
 }
 .cta:active{transform:scale(.98)}
 .cta::before{content:'';position:absolute;inset:0;z-index:-1;background:var(--accent);transform:scaleX(var(--hold));transform-origin:left}
-.cta.holding,.cta.holding .paused-tag{color:#0C0C0B}
+.cta.holding,body.paused .cta.holding .time{color:#0C0C0B}
 .cta-l{display:flex;align-items:center;gap:11px}
 .cta .dot{width:9px;height:9px;border-radius:50%;background:var(--accent);animation:breathe 1.8s ease-in-out infinite}
 .cta.holding .dot{background:#0C0C0B}
 @keyframes breathe{50%{opacity:.3}}
-.cta-r{display:flex;align-items:center;gap:10px}
 .cta .time{font-size:28px;letter-spacing:.04em;padding-top:2px}
-.paused-tag{font-size:14px;color:var(--text-2);display:none}
-body.paused .paused-tag{display:inline}
-body.paused .cta .dot{animation:none;background:var(--text-3)}
+/* Auto paused: the live dot turns into a pause symbol and the time dims */
+body.paused .cta .dot{animation:none;background:none;border-radius:0;width:10px;height:13px;border:solid var(--text-2);border-width:0 3.5px}
+body.paused .cta.holding .dot{border-color:#0C0C0B}
+body.paused .cta .time{color:var(--text-2)}
 .last{display:flex;align-items:center;gap:16px;width:100%;min-height:84px;padding:14px 4px;text-align:left;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .last:active,.trip:active{opacity:.6}
 .last p{font-size:16px;color:var(--text-2);line-height:1.4}
@@ -308,11 +308,11 @@ body.tracking .toast{display:none}
 @keyframes logo-lock{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
 
 /* ── Small and sideways screens ─────────────────────────── */
-@media (max-width:340px){.brand-name{display:none}.stat .num{font-size:38px}.seg button{padding:0 10px}}
+@media (max-width:340px){.brand-name{display:none}.cta{padding:0 18px}.cta .time{font-size:23px}.stat .num{font-size:38px}.seg button{padding:0 10px}}
 @media (max-height:720px) and (orientation:portrait){
   .stat{padding:8px 0 6px}.stat .num{font-size:34px}.cta{height:56px;margin-top:10px}.last{min-height:72px;padding:9px 4px}
 }
-@media (orientation:landscape) and (max-height:600px) and (max-width:700px){.brand-name{display:none}}
+@media (orientation:landscape) and (max-height:600px) and (max-width:700px){.brand-name{display:none}.cta{padding:0 14px;font-size:14px;letter-spacing:.02em}.cta-l{gap:8px}.cta .time{font-size:19px}}
 @media (orientation:landscape) and (max-height:600px){
   .app{max-width:1000px;grid-template:auto minmax(0,1fr) auto/minmax(0,1.15fr) minmax(0,1fr);grid-template-areas:"stage top" "stage dock" "stage note";column-gap:32px}
   .dock{align-items:center}
@@ -373,7 +373,7 @@ body.tracking .toast{display:none}
         <div class="stat"><span class="cap">Top speed</span><span class="num" id="stat-max">0</span></div>
         <div class="stat"><span class="cap">Altitude</span><span class="num"><span id="stat-alt">—</span><small id="alt-unit">m</small></span></div>
       </section>
-      <button class="cta" id="cta"><span class="cta-l"><span class="dot"></span><span id="cta-label">Hold to stop</span></span><span class="cta-r"><span class="paused-tag">Paused</span><span class="time num" id="cta-time">00:00</span></span></button>
+      <button class="cta" id="cta"><span class="cta-l"><span class="dot"></span><span id="cta-label">Hold to stop</span></span><span class="time num" id="cta-time">00:00</span></button>
     </div>
   </div>
   <p class="note" id="note" aria-live="polite"></p>

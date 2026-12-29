@@ -204,9 +204,14 @@ with sync_playwright() as playwright:
         page.set_viewport_size({"width": width, "height": height})
         page.clock.run_for(100)
         problem = page.evaluate("""() => {
+            // Widest stop button: paused, over an hour in
+            document.body.classList.add('paused'); document.getElementById('cta-time').textContent = '10:44:44';
+            const cta = document.getElementById('cta'), inner = [...cta.children].reduce((w, c) => w + c.getBoundingClientRect().width, 0);
+            const room = cta.clientWidth - 2 * parseFloat(getComputedStyle(cta).paddingLeft) - inner;
+            if (room < 10) return 'stop button is too tight: ' + room;
             const box = s => document.querySelector(s).getBoundingClientRect();
             const boxes = ['.top', '#meter', '.panel', '#note'].map(s => [s, box(s)]);
-            for (const [s, r] of boxes) if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) return s + ' leaves the screen';
+            for (const [s, r] of boxes) if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) return s + ' leaves the screen ' + [r.left, r.top, r.right, r.bottom];
             for (const [s, a] of boxes) for (const [t, b] of boxes)
                 if (s < t && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) return s + ' overlaps ' + t;
             return document.documentElement.scrollWidth > innerWidth ? 'scrolls sideways' : box('#meter').width < 200 ? 'tiny dial' : '';
