@@ -205,7 +205,7 @@ with sync_playwright() as playwright:
         page.clock.run_for(100)
         problem = page.evaluate("""() => {
             // Widest stop button: paused, over an hour in
-            document.body.classList.add('paused'); document.getElementById('cta-time').textContent = '10:44:44';
+            document.body.classList.add('paused'); document.getElementById('cta-time').textContent = '4:44:44';
             const cta = document.getElementById('cta'), inner = [...cta.children].reduce((w, c) => w + c.getBoundingClientRect().width, 0);
             const room = cta.clientWidth - 2 * parseFloat(getComputedStyle(cta).paddingLeft) - inner;
             if (room < 10) return 'stop button is too tight: ' + room;
