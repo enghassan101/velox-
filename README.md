@@ -6,6 +6,8 @@ A precise, minimal GPS speedometer. Live speed, trip distance, average and top s
 
 Download [velox-universal.apk](https://github.com/enghassan101/velox-/releases/latest/download/velox-universal.apk) on the phone, tap **Install**, open **Velox** and tap **Start**. Allow precise location. It runs on Android 8 or later, Pixel 8 included, and needs a current Android System WebView. [Checksums](https://github.com/enghassan101/velox-/releases/latest/download/SHA256SUMS)
 
+**Coming from 3.5 or older?** Uninstall it once first: those builds were signed with temporary keys, so Android refuses to update them. From 4.0 on, updates install over each other and keep your trips.
+
 The APK bundles the web app, so it works offline from the first launch. It uses the package ID `com.hassanahmad.velox.preview`, so it installs next to the original app. An update of the original app needs its own signing key (see below).
 
 ## Files
@@ -33,10 +35,17 @@ The APK bundles the web app, so it works offline from the first launch. It uses 
 - No IP lookup: location only comes from the device.
 - The hand sleeps when it has reached the current speed, so an idle screen does no drawing work.
 
+## Pinned speed
+
+The Android app can keep the current speed in sight when you leave Velox during a trip. Choose how in Settings:
+
+- **Bar**: a live chip in the status bar (Android 16 or later). Android decides where it sits and when it shrinks to an icon.
+- **Float**: a small pill over other apps. Drag it anywhere, tap it to come back. It turns red above the speed alert and needs the *display over other apps* permission.
+- **Off**: only the recording notification.
+
 ## Trips
 
 - Stopping a trip saves it and opens it: route coloured by speed, speed over time (drag across it to find the spot on the route), distance, average, top speed, highest point, moving and total time.
-- Pin speed (Android app) keeps the current speed in sight when you leave Velox during a trip: as a live chip in the status bar (Android 16 or later), or as a small floating pill you can drag anywhere. Tap it to come back.
 - Trips can be renamed, deleted and exported as GPX. Trips under 50 m are not kept.
 - Routes are drawn without a street map, so nothing about where you drive leaves the device. Trips live in the browser's IndexedDB: clearing site data or uninstalling the app deletes them, so export what you want to keep.
 - The Android app records in a foreground service, so routes have no gaps with the screen off or another app in front. Browsers pause location in the background, so keep the web app on screen.

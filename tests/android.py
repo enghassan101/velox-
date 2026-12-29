@@ -113,7 +113,8 @@ adb("shell", "input", "keyevent", "KEYCODE_HOME")
 drive(10, 10)
 assert pill(), "No floating speed"
 shot("5-floating-speed")
-tap("Velox speed")
+# uiautomator leaves overlay windows out, so tap where the pill starts: centred under the 24 px status bar
+adb("shell", "input", "tap", "206", "44")
 wait_for("Hold to stop")
 assert not pill()
 
@@ -133,4 +134,4 @@ drive(11, 18)
 adb("shell", "am", "force-stop", package)
 launch()
 wait_for("cut short")
-print("Verified cold launch, live fixes, background recording, trip save, back and recovery on Android.")
+print("Verified cold launch, live fixes, background recording, status bar speed, floating speed, trip save, back and recovery on Android.")
