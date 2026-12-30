@@ -88,10 +88,10 @@ launch()
 left, top, right, bottom = wait_for("Settings")
 time.sleep(3)
 shot("0-light")
-assert white(206, 700), "Auto stays dark on a light phone"
+assert white(206, 600), "Auto stays dark on a light phone"
 adb("shell", "cmd", "uimode", "night", "yes")
 time.sleep(3)
-assert not white(206, 700), "Auto stays light after the phone turns dark"
+assert not white(206, 600), "Auto stays light after the phone turns dark"
 print("Settings button:", top, bottom)
 shot("1-idle")
 tap("Start")

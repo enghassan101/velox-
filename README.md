@@ -58,11 +58,14 @@ Tap **HUD** beside the dial during a trip and lay the phone flat under the winds
 ## Design
 
 - A black and white instrument with one signal orange hand. Orange only marks what is live or active, red is kept for the speed alert, and routes run from grey (slow) to orange (fast).
-- Two themes: dark (`#000000`, true black for OLED) and white (`#FFFFFF`), or Auto, which follows the phone.
+- Two themes: dark (`#000000`, true black for OLED, or a soft dark grey) and light (`#FFFFFF`), or System, which follows the phone.
+- Settings and trips are card groups with large outer and small inner corners. A floating bar switches between Drive, Trips and Settings; sideways it becomes a rail.
+- Settings also cover the dial range (road, city, cycling), what the drive screen shows, text size, the start animation and reduced motion.
+- Icons are from [Lucide](https://lucide.dev) (ISC License).
 - Type: Barlow Condensed for text (or the system font, in Settings) and Bebas Neue for numbers. Live numbers and the logo are slanted.
 - Turn the phone sideways for a two column layout that suits a car mount.
 - Tap the GPS status for accuracy, fix rate, altitude and position. The Android app adds satellites used and seen, signal strength and constellations. When location is off or blocked, it opens the right settings.
-- Motion uses one ease curve and honours reduced motion.
+- Launch is one movement: the hand draws the Start ring in a single turn, on one clock, once the page has loaded. Reduced motion is honoured.
 - Hold the main button to stop a trip, so a stray tap while driving can't end it. Tap the unit or swipe the dial to change units. Tap the speed for the minimal view.
 
 ## Run the web app

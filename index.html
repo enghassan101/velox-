@@ -28,6 +28,8 @@
     var app = window.VeloxAndroid;
     if (t === 'system') t = (app && app.isNight ? !app.isNight() : matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', t);
+    try { if (localStorage.getItem('velox-amoled') === '0') document.documentElement.classList.add('soft'); } catch (e) {}
+    document.documentElement.classList.add('boot');
   })();
 </script>
 <style>
@@ -36,6 +38,7 @@
 @font-face{font-family:'Bebas Neue';src:url(fonts/bebas-neue.woff2) format('woff2');font-weight:400;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 @font-face{font-family:'Bebas Neue';src:url(fonts/bebas-neue-ext.woff2) format('woff2');font-weight:400;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
 
+/* Icons: Lucide (lucide.dev), ISC License */
 /* ── Tokens ─────────────────────────────────────────────────
    A black and white instrument with one orange hand. The accent only marks
    what is live or active; red is kept for the speed alert.
@@ -46,35 +49,37 @@
   --font:'Barlow Condensed','Arial Narrow',system-ui,sans-serif;
   --num:'Bebas Neue','Arial Narrow',Impact,sans-serif;
   --slant:skewX(-9deg);
+  --nav:74px; /* room for the floating bar */
   /* Space for the status bar, camera and gesture bar. The Android app sets --app-*: it hides
      the system bars, and env() reads zero while they are hidden. */
   --in-top:max(env(safe-area-inset-top),var(--app-top,0px)); --in-right:max(env(safe-area-inset-right),var(--app-right,0px));
   --in-bottom:max(env(safe-area-inset-bottom),var(--app-bottom,0px)); --in-left:max(env(safe-area-inset-left),var(--app-left,0px));
 }
 [data-theme="dark"]{
-  --bg:#000000; --surface:#0F0F0E; --raised:#1D1D1B;
+  --bg:#000000; --surface:#151514; --raised:#232321;
   --line:rgba(255,255,255,.10); --line-2:rgba(255,255,255,.20);
   --text:#F6F5F2; --text-2:#A6A5A0; --text-3:#85847F;
   --accent:#FF6A2B; --ok:#5CD6A0; --warn:#E8B85A; --bad:#FF3049;
   --track:#232321; --scrim:rgba(0,0,0,.72);
-  --disc:linear-gradient(180deg,#242422,#111110); --edge:inset 0 0 0 1px rgba(255,255,255,.09),inset 0 1px 0 rgba(255,255,255,.16),0 6px 16px rgba(0,0,0,.5);
   --r0:#66625F; --r1:#8F6A5A; --r2:#B96C4B; --r3:#DE6C3B; --r4:#FF6A2B;
   color-scheme:dark;
 }
 [data-theme="light"]{
-  --bg:#FFFFFF; --surface:#F5F5F3; --raised:#FFFFFF;
+  --bg:#FFFFFF; --surface:#F3F3F0; --raised:#FFFFFF;
   --line:rgba(12,12,11,.11); --line-2:rgba(12,12,11,.22);
   --text:#0C0C0B; --text-2:#5A5955; --text-3:#6C6B66;
   --accent:#EB4E0C; --ok:#12875A; --warn:#A87308; --bad:#D3122C;
   --track:#E6E5E1; --scrim:rgba(12,12,11,.34);
-  --disc:linear-gradient(180deg,#FFFFFF,#F1F0ED); --edge:inset 0 0 0 1px rgba(12,12,11,.09),inset 0 1px 0 #FFFFFF,0 5px 14px rgba(12,12,11,.09);
   --r0:#A5A19C; --r1:#B98F7C; --r2:#CB7A58; --r3:#DC6432; --r4:#EB4E0C;
   color-scheme:light;
 }
+[data-theme="dark"].soft{--bg:#121211; --surface:#1E1E1C; --raised:#2C2C29; --track:#2F2F2C}
 
 /* ── Base ───────────────────────────────────────────────── */
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 [hidden]{display:none!important}
+.ic{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.ic .dot{fill:currentColor;stroke:none}
 html,body{height:100%}
 html[data-font="system"]{--font:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
 body{
@@ -94,30 +99,27 @@ button{font:inherit;color:inherit;letter-spacing:inherit;background:none;border:
 .app{
   height:100%;max-width:480px;margin:0 auto;display:grid;
   grid-template:auto minmax(0,1fr) auto auto/minmax(0,1fr);grid-template-areas:"top" "stage" "dock" "note";
-  padding:calc(var(--in-top) + 12px) calc(var(--in-right) + 20px) calc(var(--in-bottom) + 10px) calc(var(--in-left) + 20px);
+  padding:calc(var(--in-top) + 12px) calc(var(--in-right) + 20px) calc(var(--in-bottom) + var(--nav) + 4px) calc(var(--in-left) + 20px);
 }
 .top{grid-area:top;display:flex;align-items:center;justify-content:space-between;height:48px}
 .brand{flex:none;display:flex;align-items:center;gap:9px;font-family:var(--num);font-size:26px;letter-spacing:.06em}
 .brand-name{display:inline-block;transform:var(--slant);padding-top:3px}
 .top-right{display:flex;align-items:center;gap:8px;min-width:0}
 .status{
-  display:flex;align-items:center;gap:8px;height:44px;min-width:0;padding:0 14px 0 13px;border-radius:999px;white-space:nowrap;background:var(--disc);box-shadow:var(--edge);
+  display:flex;align-items:center;gap:8px;height:44px;min-width:0;padding:0 14px 0 13px;border-radius:999px;white-space:nowrap;background:var(--surface);
   font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--text);transition:transform .3s var(--spring);
 }
 .status span{overflow:hidden;text-overflow:ellipsis}
 .status[data-state="idle"]{color:var(--text-2)}
 .status:active,.icon-btn:active,.hud-btn:active{transform:scale(.92)}
-/* Signal bars: more bars, tighter fix */
-.bars{display:flex;align-items:flex-end;gap:2px;height:13px;flex:none}
-.bars b{width:3px;height:4px;border-radius:1px;background:currentColor;opacity:.25;transition:opacity .4s var(--ease)}
-.bars b:nth-child(2){height:7px}.bars b:nth-child(3){height:10px}.bars b:nth-child(4){height:13px}
-.status[data-bars="1"] b:nth-child(-n+1),.status[data-bars="2"] b:nth-child(-n+2),.status[data-bars="3"] b:nth-child(-n+3),.status[data-bars="4"] b{opacity:1}
-.status[data-state="weak"] .bars{color:var(--warn)}
-.status[data-state="error"] .bars{color:var(--bad)}
-.status[data-state="search"] b{animation:scan 1.4s ease-in-out infinite}
-.status[data-state="search"] b:nth-child(2){animation-delay:.15s}.status[data-state="search"] b:nth-child(3){animation-delay:.3s}.status[data-state="search"] b:nth-child(4){animation-delay:.45s}
-@keyframes scan{0%,60%,100%{opacity:.25}25%{opacity:1}}
-.icon-btn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--text);background:var(--disc);box-shadow:var(--edge);transition:transform .3s var(--spring);flex:none}
+/* The centre fills once the position is fixed */
+.status .dot{opacity:0;transform-origin:center;transform-box:fill-box;transition:opacity .3s linear}
+.status[data-state="lock"] .dot,.status[data-state="weak"] .dot{opacity:1}
+.status[data-state="weak"] .ic{color:var(--warn)}
+.status[data-state="error"] .ic{color:var(--bad)}
+.status[data-state="search"] .dot{animation:seek 1.4s ease-in-out infinite}
+@keyframes seek{0%,100%{opacity:0;transform:scale(.4)}50%{opacity:1;transform:none}}
+.icon-btn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--text);background:var(--surface);transition:transform .3s var(--spring);flex:none}
 .icon-btn:focus-visible,.status:focus-visible,.hud-btn:focus-visible{border-radius:999px}
 
 /* ── Dial ───────────────────────────────────────────────── */
@@ -137,7 +139,7 @@ button{font:inherit;color:inherit;letter-spacing:inherit;background:none;border:
   fill:var(--text-3);font-family:var(--num);font-size:19px;letter-spacing:.02em;
   opacity:0;transition:opacity .35s var(--ease),fill .25s var(--ease);
 }
-.meter.live #labels text{opacity:1;transition-delay:calc(var(--i) * 60ms + 100ms),0s}
+.meter.live #labels text{opacity:1;transition-delay:calc(var(--i) * 30ms),0s}
 #labels text.on{fill:var(--text)}
 #limit-mark{stroke:var(--bad);opacity:0;transition:opacity .4s}
 .meter.live #limit-mark.on{opacity:1}
@@ -155,7 +157,7 @@ button{font:inherit;color:inherit;letter-spacing:inherit;background:none;border:
   position:absolute;left:0;right:0;top:50.6%;display:flex;flex-direction:column;align-items:center;
   transform:translateY(-42%);opacity:0;visibility:hidden;transition:opacity .45s var(--ease);
 }
-.meter.live .readout{opacity:1;visibility:visible;transition-delay:.35s}
+.meter.live .readout{opacity:1;visibility:visible;transition-delay:.08s}
 .speed{font-family:var(--num);font-size:36cqw;line-height:.82;letter-spacing:.005em;transform:var(--slant);cursor:pointer;transition:color .3s var(--ease)}
 .unit{position:relative;z-index:1;display:flex;align-items:center;min-height:44px;padding:0 16px;font-size:17px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--text-2)}
 .heading{position:absolute;left:0;right:0;top:88%;display:flex;justify-content:center;align-items:center;gap:7px;height:24px;font-size:17px;font-weight:600;letter-spacing:.08em;color:var(--text-2);opacity:0;transition:opacity .4s var(--ease)}
@@ -164,18 +166,19 @@ button{font:inherit;color:inherit;letter-spacing:inherit;background:none;border:
 body.over .speed{color:var(--bad)}
 body.over #fill{stroke:var(--bad)}
 /* HUD button, in the free corner beside the dial gap */
-.hud-btn{
-  position:absolute;right:0;bottom:0;width:min(46px,15.5cqw);aspect-ratio:1;border-radius:50%;background:var(--disc);box-shadow:var(--edge);
+.hud-btn{display:grid;place-items:center;
+  position:absolute;right:0;bottom:0;width:min(46px,15.5cqw);aspect-ratio:1;border-radius:50%;background:var(--surface);
   font-size:13px;font-weight:600;letter-spacing:.05em;opacity:0;visibility:hidden;transition:opacity .4s var(--ease),transform .3s var(--spring);
 }
-.meter.live .hud-btn{opacity:1;visibility:visible;transition-delay:.35s,0s}
-/* Start-up: the logo sweeps like a needle at ignition, then closes into the Start ring */
-#intro{opacity:0;transition:opacity .35s var(--ease)}
-.meter.intro #intro{opacity:1}
-.meter.intro #ring{stroke:var(--track)}
-.meter.intro .go{opacity:0}
-#intro path{fill:none;stroke:var(--text);stroke-width:13}
-#intro line{stroke:var(--accent);stroke-width:12;stroke-linecap:round}
+.meter.live .hud-btn{opacity:1;visibility:visible;transition-delay:.2s,0s}
+/* Launch: the hand draws the Start ring in one turn. script: playIntro() */
+#intro{display:none}
+.meter.intro #intro{display:block}
+.meter.intro #ring{opacity:0}
+.meter.intro .go{transition:none}
+#intro circle{fill:none;stroke:var(--accent);stroke-width:3}
+#intro line{stroke:var(--accent);stroke-width:5;stroke-linecap:round}
+.boot #ring,.boot .go,.boot .brand,.boot .status,.boot .nav{opacity:0}
 /* Minimal view: just the number */
 body.minimal .meter.live>svg{opacity:0;transform:scale(.94)}
 body.minimal .speed{font-size:62cqw}
@@ -186,15 +189,17 @@ body.minimal .speed{font-size:62cqw}
 .panel{opacity:0;visibility:hidden;transform:translateY(14px)}
 body.tracking .panel{opacity:1;visibility:visible;transform:none}
 body.tracking .last{opacity:0;visibility:hidden;transform:translateY(14px)}
-.stats{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line)}
-.stat{padding:12px 0 10px;border-bottom:1px solid var(--line);min-width:0}
-.stat:nth-child(even){padding-left:18px;border-left:1px solid var(--line)}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:3px;border-radius:26px;overflow:hidden}
+.stat{padding:12px 8px 10px 18px;background:var(--surface);border-radius:6px;min-width:0}
+body.no-stats .panel .stats{display:none}
+body.no-compass .heading{display:none}
+body.no-last .last{display:none}
 .stat .cap{display:block;margin-bottom:4px}
-.stat .num{font-size:46px}
+.stat .num{font-size:42px}
 .cta{
-  --hold:0;width:100%;height:64px;margin-top:16px;border-radius:999px;position:relative;overflow:hidden;isolation:isolate;
+  --hold:0;width:100%;height:62px;margin-top:10px;border-radius:999px;position:relative;overflow:hidden;isolation:isolate;
   display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 22px;white-space:nowrap;
-  background:var(--surface);box-shadow:inset 0 0 0 1px var(--line-2);
+  background:var(--surface);
   font-size:17px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;transition:transform .35s var(--spring);touch-action:none;
 }
 .cta:active{transform:scale(.98)}
@@ -209,9 +214,9 @@ body.tracking .last{opacity:0;visibility:hidden;transform:translateY(14px)}
 body.paused .cta .dot{animation:none;background:none;border-radius:0;width:10px;height:13px;border:solid var(--text-2);border-width:0 3.5px}
 body.paused .cta.holding .dot{border-color:#0C0C0B}
 body.paused .cta .time{color:var(--text-2)}
-.last{display:flex;align-items:center;gap:16px;width:100%;min-height:84px;padding:14px 4px;text-align:left;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.last{display:flex;align-items:center;gap:16px;width:100%;min-height:84px;padding:14px 20px 14px 18px;text-align:left;background:var(--surface);border-radius:26px}
 .last:active,.trip:active{opacity:.6}
-.note{grid-area:note;min-height:32px;padding-top:9px;text-align:center;font-size:15px;color:var(--text-2)}
+.note{grid-area:note;min-height:32px;padding-top:7px;text-align:center;font-size:15px;color:var(--text-2)}
 .note.err{color:var(--bad)}
 
 /* ── Trip rows ──────────────────────────────────────────── */
@@ -233,10 +238,23 @@ body.paused .cta .time{color:var(--text-2)}
 .page:focus,.sheet:focus{outline:none}
 .page-in{max-width:520px;margin:0 auto}
 .page-top{display:flex;align-items:center;height:48px}
-.page h1{font-family:var(--num);font-weight:400;font-size:52px;letter-spacing:.03em;line-height:1;margin-top:10px}
-.sum{color:var(--text-2);font-size:17px;margin-top:4px}
-.month{margin:30px 0 8px}
-.trip{display:flex;align-items:center;gap:16px;width:100%;padding:14px 0;text-align:left;border-top:1px solid var(--line)}
+/* Tabs swap with a short fade, details slide in over the bar */
+.page.tab{transform:translateY(12px);opacity:0;transition:transform .3s var(--ease),opacity .2s linear,visibility 0s .2s;padding-bottom:calc(var(--in-bottom) + var(--nav) + 28px)}
+.page.tab.open{transform:none;opacity:1;transition:transform .36s var(--ease),opacity .24s linear,visibility 0s}
+#trip{z-index:16}
+.hero{position:relative;overflow:hidden;min-height:132px;padding:24px 22px 20px;border-radius:32px 32px 32px 10px;background:var(--surface);display:flex;flex-direction:column;justify-content:flex-end}
+.page h1{font-family:var(--num);font-weight:400;font-size:50px;letter-spacing:.03em;line-height:1}
+.motif{position:absolute;right:-48px;top:-14px;width:176px;fill:none}
+.motif path{stroke:var(--text);stroke-width:16;opacity:.05}
+.motif .t{stroke-width:9;stroke-dasharray:1.5 11;opacity:.16}
+.motif .h{stroke:var(--accent);stroke-width:7;stroke-linecap:round;opacity:1}
+
+/* ── Card groups: big outer corners, tight inner ones ───── */
+.sec{margin:26px 0 9px 14px}
+.group{display:grid;gap:3px;border-radius:26px;overflow:hidden}
+.group>*{background:var(--surface);border-radius:6px}
+.sum{color:var(--text-2);font-size:17px;margin-top:4px;min-height:1.2em}
+.trip{display:flex;align-items:center;gap:16px;width:100%;padding:12px 20px 12px 16px;text-align:left}
 .empty{margin-top:22vh;text-align:center;color:var(--text-2);font-size:18px;line-height:1.5}
 .empty b{display:block;font-family:var(--num);font-weight:400;font-size:34px;letter-spacing:.04em;color:var(--text)}
 
@@ -280,31 +298,49 @@ body.paused .cta .time{color:var(--text-2)}
   transform:translate(-50%,105%);visibility:hidden;transition:transform .42s cubic-bezier(.2,.9,.25,1),visibility 0s .42s;
   background:var(--surface);border-radius:28px 28px 0 0;padding:10px 22px calc(var(--in-bottom) + 22px);
 }
-#pill-sheet{z-index:23}
+.sheet .group>*,.sheet .gps-grid>div{background:var(--raised)}
 .sheet.open{transform:translate(-50%,0);visibility:visible;transition:transform .42s cubic-bezier(.2,.9,.25,1),visibility 0s}
 .grab{width:38px;height:4px;border-radius:4px;background:var(--line-2);margin:0 auto 12px}
 .sheet h2{font-family:var(--num);font-size:36px;font-weight:400;letter-spacing:.04em;line-height:1.1}
 .sheet h3{margin:22px 0 4px}
-.row{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:60px;padding:10px 0;border-top:1px solid var(--line)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:66px;padding:13px 16px 13px 18px;width:100%;text-align:left}
+.row.stack{flex-direction:column;align-items:stretch;gap:11px;padding-bottom:16px}
 .row-l{font-size:18px;font-weight:600}
-.row-l span{display:block;font-size:15px;font-weight:500;color:var(--text-2);margin-top:1px}
-.seg{display:inline-grid;grid-auto-flow:column;padding:3px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--line-2);flex:none}
-.seg button{height:38px;padding:0 14px;border-radius:999px;font-size:15px;font-weight:600;letter-spacing:.03em;color:var(--text-2);transition:background .25s var(--ease),color .25s,transform .25s var(--spring)}
-.seg button:active{transform:scale(.94)}
-.seg button[aria-checked="true"]{background:var(--text);color:var(--bg)}
-.switch{width:52px;height:32px;border-radius:999px;background:var(--line-2);position:relative;transition:background .3s var(--ease);flex:none}
-.switch::after{content:'';position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .4s var(--spring)}
-.switch[aria-checked="true"]{background:var(--accent)}
-.switch[aria-checked="true"]::after{transform:translateX(20px)}
-.stepper{display:flex;align-items:center;padding:3px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--line-2);flex:none}
-.stepper button{width:38px;height:38px;border-radius:50%;font-size:22px;line-height:1;transition:transform .3s var(--spring)}
-.stepper button:active{transform:scale(.8)}
+.row-l span{display:block;font-size:15px;font-weight:500;line-height:1.3;color:var(--text-2);margin-top:2px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px}
+.seg button{
+  display:flex;align-items:center;justify-content:center;gap:6px;height:44px;padding:0 6px;border-radius:12px;background:var(--bg);white-space:nowrap;
+  font-size:16px;font-weight:600;letter-spacing:.02em;color:var(--text);transition:background .25s var(--ease),color .25s var(--ease),border-radius .35s var(--ease),transform .25s var(--ease);
+}
+.seg button:first-child{border-radius:22px 12px 12px 22px}.seg button:last-child{border-radius:12px 22px 22px 12px}
+.seg button:active,.tiles button:active{transform:scale(.96)}
+.seg button[aria-checked="true"]{background:var(--text);color:var(--bg);border-radius:22px}
+.seg:not(.icons) button[aria-checked="true"]::before,.switch::after{-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/contain no-repeat}
+.seg:not(.icons) button[aria-checked="true"]::before{content:'';width:15px;height:15px;flex:none;background:currentColor}
+/* Choices you can see: each tile is a small preview */
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tiles button{display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;gap:8px;min-height:104px;padding:14px 16px 12px;border-radius:20px;background:var(--bg);font-size:15px;font-weight:600;text-align:left;transition:background .25s var(--ease),color .25s var(--ease),transform .25s var(--ease)}
+.tiles button[aria-checked="true"]{background:var(--text);color:var(--bg)}
+.tiles b{font-family:var(--num);font-weight:400;font-size:44px;line-height:1;letter-spacing:.02em}
+.tiles .sys{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;font-weight:600;font-size:32px;line-height:44px}
+.tiles .vel{font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:36px;line-height:44px}
+.tiles svg{width:58px;height:50px;fill:none;stroke:currentColor;stroke-width:5}
+.tiles svg .h{stroke:var(--accent);stroke-linecap:round}
+.switch{width:54px;height:32px;border-radius:999px;background:var(--line-2);position:relative;transition:background .25s var(--ease);flex:none}
+.switch::before{content:'';position:absolute;top:4px;left:4px;width:24px;height:24px;border-radius:50%;background:var(--text-2);transform:scale(.7);transition:transform .3s var(--ease),background .25s var(--ease)}
+.switch::after{content:'';position:absolute;top:9px;left:31px;width:14px;height:14px;background:var(--text);opacity:0;transition:opacity .2s linear}
+.switch[aria-checked="true"]{background:var(--text)}
+.switch[aria-checked="true"]::before{background:var(--bg);transform:translateX(22px)}
+.switch[aria-checked="true"]::after{opacity:1}
+.stepper{display:flex;align-items:center;gap:4px;flex:none}
+.stepper button{width:44px;height:44px;border-radius:50%;background:var(--bg);font-size:22px;line-height:1;transition:transform .3s var(--spring)}
+.stepper button:active{transform:scale(.9)}
 .stepper output{min-width:72px;text-align:center;font-family:var(--num);font-size:21px;letter-spacing:.04em;padding-top:2px}
 .foot{margin-top:16px;font-size:14px;color:var(--text-3);text-align:center}
 
 /* ── GPS panel ─────────────────────────────────────────── */
-.gps-grid{display:grid;grid-template-columns:1fr 1fr;column-gap:18px;margin-top:10px}
-.gps-grid>div{padding:10px 0 8px;border-top:1px solid var(--line);min-width:0}
+.gps-grid{display:grid;grid-template-columns:1fr 1fr;gap:3px;margin-top:14px;border-radius:22px;overflow:hidden}
+.gps-grid>div{padding:10px 8px 8px 16px;border-radius:6px;min-width:0}
 .gps-grid>div.wide{grid-column:1/-1}
 .gps-grid dd{font-size:26px;margin-top:3px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .gps-grid dd small{font-size:14px}
@@ -346,7 +382,7 @@ body.pip .pip-win{display:block}
 
 /* ── Toast ──────────────────────────────────────────────── */
 .toast{
-  position:fixed;z-index:9;left:50%;bottom:calc(var(--in-bottom) + 150px);transform:translate(-50%,16px);opacity:0;visibility:hidden;
+  position:fixed;z-index:9;left:50%;bottom:calc(var(--in-bottom) + var(--nav) + 130px);transform:translate(-50%,16px);opacity:0;visibility:hidden;
   display:flex;align-items:center;gap:8px;padding:7px 7px 7px 18px;border-radius:999px;background:var(--raised);
   box-shadow:inset 0 0 0 1px var(--line-2),0 10px 40px rgba(0,0,0,.25);font-size:15px;white-space:nowrap;transition:opacity .45s var(--ease),transform .5s var(--spring);
 }
@@ -355,27 +391,42 @@ body.tracking .toast{display:none}
 
 /* ── Start-up ───────────────────────────────────────────── */
 .brand .arc{stroke-dasharray:1 1}
-.brand svg{animation:logo-in .7s 1.2s var(--ease) both}
-.brand-name{clip-path:inset(-20% 100% -20% 0);animation:logo-name .8s 1.3s var(--ease) forwards}
-@keyframes logo-in{from{transform:scale(1.9);opacity:0}to{transform:none;opacity:1}}
-@keyframes logo-name{to{clip-path:inset(-20% -12% -20% 0)}}
 .brand.lock .arc{animation:logo-lock .9s var(--ease) both}
 @keyframes logo-lock{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
 
+/* ── Floating bar ───────────────────────────────────────── */
+.nav{
+  position:fixed;z-index:15;left:0;right:0;bottom:calc(var(--in-bottom) + 10px);width:fit-content;margin:0 auto;display:flex;gap:4px;padding:5px;
+  border-radius:999px;background:var(--surface);box-shadow:0 0 0 1px var(--line),0 10px 30px rgba(0,0,0,.22);
+}
+.nav button{display:flex;align-items:center;justify-content:center;height:50px;min-width:62px;padding:0 19px;border-radius:999px;color:var(--text-2);transition:background .3s var(--ease),color .2s linear}
+.nav span{display:block;max-width:0;overflow:hidden;opacity:0;font-size:17px;font-weight:600;letter-spacing:.02em;white-space:nowrap;transition:max-width .34s var(--ease),margin .34s var(--ease),opacity .2s linear}
+.nav [aria-current]{background:var(--accent);color:#0C0C0B}
+.nav [aria-current] span{max-width:90px;margin-left:9px;opacity:1}
+.nav button:active .ic{transform:scale(.88)}
+.nav .ic{transition:transform .2s var(--ease)}
+.nav button:focus-visible{border-radius:999px;outline-offset:-3px}
+
 /* ── Small and sideways screens ─────────────────────────── */
 @media (max-width:380px){.top-right{gap:6px}.status{padding:0 11px 0 10px;gap:7px}.brand{font-size:24px;gap:7px}}
-@media (max-width:340px){.brand-name{display:none}.cta{padding:0 16px;font-size:15px;letter-spacing:.03em}.cta .time{font-size:23px}.stat .num{font-size:38px}.seg button{padding:0 10px}}
+@media (max-width:340px){.brand-name{display:none}.cta{padding:0 16px;font-size:15px;letter-spacing:.03em}.cta .time{font-size:23px}.stat{padding-left:14px}.stat .num{font-size:34px}.seg button{font-size:14px;gap:4px}.nav button{padding:0 15px;min-width:52px}}
 @media (max-height:720px) and (orientation:portrait){
-  .stat{padding:8px 0 6px}.stat .num{font-size:34px}.cta{height:56px;margin-top:10px}.last{min-height:72px;padding:9px 4px}
+  .stat{padding-top:7px;padding-bottom:5px}.stat .num{font-size:32px}.stat .cap{margin-bottom:1px}.cta{height:54px;margin-top:6px}.last{min-height:72px;padding-top:9px;padding-bottom:9px}
 }
-@media (orientation:landscape) and (max-height:600px) and (max-width:700px){.app.app{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);column-gap:24px}.brand-name{display:none}.cta{padding:0 14px;font-size:14px;letter-spacing:.02em}.cta-l{gap:8px}.cta .time{font-size:19px}}
+@media (orientation:landscape) and (max-height:600px) and (max-width:760px){.long{display:none}.app.app{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);column-gap:20px}.brand-name{display:none}.cta{padding:0 14px;font-size:14px;letter-spacing:.02em}.cta-l{gap:8px}.cta .time{font-size:19px}}
 @media (orientation:landscape) and (max-height:600px){
-  .app{max-width:1000px;grid-template:auto minmax(0,1fr) auto/minmax(0,1.15fr) minmax(0,1fr);grid-template-areas:"stage top" "stage dock" "stage note";column-gap:32px}
+  /* The bar becomes a rail on the right */
+  .nav{left:auto;right:calc(var(--in-right) + 12px);top:0;bottom:0;margin:auto 0;height:fit-content;flex-direction:column}
+  .nav button{min-width:0;width:50px;padding:0}.nav [aria-current] span{max-width:0;margin:0}
+  .app{padding-bottom:calc(var(--in-bottom) + 10px);padding-right:calc(var(--in-right) + var(--nav) + 12px)}
+  .page.tab{padding-right:calc(var(--in-right) + var(--nav) + 20px);padding-bottom:calc(var(--in-bottom) + 24px)}
+  .app{max-width:1060px;grid-template:auto minmax(0,1fr) auto/minmax(0,1.15fr) minmax(0,1fr);grid-template-areas:"stage top" "stage dock" "stage note";column-gap:32px}
   .dock{align-items:center}
-  .stat{padding:8px 0 6px}.stat .num{font-size:36px}.cta{height:56px;margin-top:12px}
+  .stat{padding-top:7px;padding-bottom:5px}.stat .num{font-size:34px}.cta{height:54px;margin-top:8px}
   .toast{bottom:20px}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;animation-delay:0s!important;transition-duration:.01ms!important;transition-delay:0s!important}}
+.calm *,.calm *::before,.calm *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;animation-delay:0s!important;transition-duration:.01ms!important;transition-delay:0s!important}
 </style>
 </head>
 <body>
@@ -390,13 +441,7 @@ body.tracking .toast{display:none}
       <span class="brand-name">Velox</span>
     </div>
     <div class="top-right">
-      <button class="status" id="status" data-state="idle" aria-haspopup="dialog"><i class="bars" aria-hidden="true"><b></b><b></b><b></b><b></b></i><span id="status-text">GPS off</span></button>
-      <button class="icon-btn" id="open-history" aria-label="Trips">
-        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="2.3"/><circle cx="18" cy="5" r="2.6" fill="currentColor" stroke="none"/><path d="M8.6 19H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h5.4"/></svg>
-      </button>
-      <button class="icon-btn" id="open-settings" aria-label="Settings">
-        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3.5 6h9M19 6h1.5M3.5 12h1.5M11.5 12h9M3.5 18h9M19 18h1.5"/><g fill="currentColor" stroke="none"><circle cx="15.8" cy="6" r="2.5"/><circle cx="8.2" cy="12" r="2.5"/><circle cx="15.8" cy="18" r="2.5"/></g></svg>
-      </button>
+      <button class="status" id="status" data-state="idle" aria-haspopup="dialog"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h3M19 12h3M12 2v3M12 19v3"/><circle cx="12" cy="12" r="7"/><circle class="dot" cx="12" cy="12" r="3"/></svg><span id="status-text">GPS off</span></button>
     </div>
   </header>
 
@@ -409,7 +454,7 @@ body.tracking .toast{display:none}
         <g id="labels" text-anchor="middle"></g>
         <line id="limit-mark" stroke-width="3"/>
         <line id="hand" stroke-width="4.5" stroke-linecap="round" x1="180" y1="38" x2="180" y2="2"/>
-        <g id="intro"><path id="intro-arc" pathLength="1000" stroke-dasharray="1000 1000" stroke-dashoffset="1000"/><line id="intro-hand" x1="180" y1="112" x2="180" y2="74"/></g>
+        <g id="intro"><circle id="intro-ring" cx="180" cy="172" r="80" pathLength="1000" stroke-dasharray="1000 1000" stroke-dashoffset="1000" transform="rotate(90 180 172)"/><line id="intro-hand" x1="180" x2="180"/></g>
       </svg>
       <button class="go" id="go" aria-label="Start tracking">Start</button>
       <div class="readout">
@@ -432,7 +477,7 @@ body.tracking .toast{display:none}
         <div class="stat"><span class="cap">Top speed</span><span class="num" id="stat-max">0</span></div>
         <div class="stat"><span class="cap">Altitude</span><span class="num"><span id="stat-alt">—</span><small id="alt-unit">m</small></span></div>
       </section>
-      <button class="cta" id="cta"><span class="cta-l"><span class="dot"></span><span id="cta-label">Hold to stop</span></span><span class="time num" id="cta-time">00:00</span></button>
+      <button class="cta" id="cta"><span class="cta-l"><span class="dot"></span><span id="cta-label"><span class="long">Hold to </span>stop</span></span><span class="time num" id="cta-time">00:00</span></button>
     </div>
   </div>
   <p class="note" id="note" aria-live="polite"></p>
@@ -444,18 +489,16 @@ body.tracking .toast{display:none}
   <button class="btn small solid" id="toast-install">Install</button>
 </div>
 
-<section class="page" id="history" tabindex="-1" role="dialog" aria-modal="true" aria-label="Trips" inert>
+<section class="page tab" id="history" tabindex="-1" aria-label="Trips" inert>
   <div class="page-in">
-    <div class="page-top"><button class="icon-btn" data-back aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button></div>
-    <h1>Trips</h1>
-    <p class="sum" id="history-sum"></p>
+    <div class="hero"><svg class="motif" viewBox="0 0 200 200" aria-hidden="true"><path d="M43.4 156.6A80 80 0 1 1 156.6 156.6" pathLength="100"/><path class="t" d="M43.4 156.6A80 80 0 1 1 156.6 156.6"/><path class="h" d="M147 53l24-24"/></svg><h1>Trips</h1><p class="sum" id="history-sum"></p></div>
     <div id="history-list"></div>
   </div>
 </section>
 
 <section class="page" id="trip" tabindex="-1" role="dialog" aria-modal="true" aria-label="Trip details" inert>
   <div class="page-in">
-    <div class="page-top"><button class="icon-btn" data-back aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button></div>
+    <div class="page-top"><button class="icon-btn" data-back aria-label="Back"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></button></div>
     <input class="name" id="trip-name" aria-label="Trip name. Tap to rename" maxlength="60" autocomplete="off" enterkeyhint="done">
     <p class="sum" id="trip-date"></p>
     <div class="route" id="trip-route"></div>
@@ -470,80 +513,88 @@ body.tracking .toast{display:none}
 </section>
 
 <div class="scrim" id="scrim"></div>
-<aside class="sheet" id="sheet" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="sheet-title" inert>
-  <div class="grab"></div>
-  <h2 id="sheet-title">Settings</h2>
-  <h3 class="cap">Driving</h3>
-  <div class="row">
-    <div class="row-l">Units</div>
-    <div class="seg" role="radiogroup" aria-label="Units" data-setting="unit">
-      <button role="radio" data-v="kmh">km/h</button>
-      <button role="radio" data-v="mph">mph</button>
-      <button role="radio" data-v="ms">m/s</button>
-    </div>
+<section class="page tab" id="settings" tabindex="-1" aria-label="Settings" inert>
+  <div class="page-in">
+  <div class="hero"><svg class="motif" viewBox="0 0 200 200" aria-hidden="true"><path d="M43.4 156.6A80 80 0 1 1 156.6 156.6" pathLength="100"/><path class="t" d="M43.4 156.6A80 80 0 1 1 156.6 156.6"/><path class="h" d="M147 53l24-24"/></svg><h1>Settings</h1><p class="sum">Driving, look and phone</p></div>
+
+  <h2 class="cap sec">Driving</h2>
+  <div class="group">
+    <div class="row stack"><div class="row-l">Units</div>
+      <div class="seg" role="radiogroup" aria-label="Units" data-setting="unit">
+        <button role="radio" data-v="kmh">km/h</button><button role="radio" data-v="mph">mph</button><button role="radio" data-v="ms">m/s</button>
+      </div></div>
+    <div class="row"><div class="row-l">Speed alert<span>When you go over</span></div>
+      <div class="stepper"><button id="lim-dn" aria-label="Lower alert">−</button><output id="lim-val">Off</output><button id="lim-up" aria-label="Raise alert">+</button></div></div>
+    <div class="row"><div class="row-l">Auto pause<span>Time and average skip stops</span></div><button class="switch" data-switch="autopause" role="switch" aria-label="Auto pause"></button></div>
   </div>
-  <div class="row">
-    <div class="row-l">Speed alert<span>Vibrates and turns red</span></div>
-    <div class="stepper">
-      <button id="lim-dn" aria-label="Lower alert">−</button>
-      <output id="lim-val">Off</output>
-      <button id="lim-up" aria-label="Raise alert">+</button>
-    </div>
+
+  <div id="pin-row" hidden>
+  <h2 class="cap sec">When you leave Velox</h2>
+  <div class="group">
+    <div class="row stack"><div class="row-l">Pin speed<span id="pin-hint"></span></div>
+      <div class="seg" role="radiogroup" aria-label="Pin speed" data-setting="pin">
+        <button role="radio" data-v="off">Off</button><button role="radio" data-v="chip" id="pin-chip">Bar</button><button role="radio" data-v="float">Float</button>
+      </div></div>
+    <div class="row" id="pill-row" hidden><div class="row-l">Smaller pill<span>Needs an extra permission</span></div><button class="btn small" id="pill-setup">Set up</button></div>
   </div>
-  <div class="row">
-    <div class="row-l">Auto pause<span>Time and average skip stops</span></div>
-    <button class="switch" data-switch="autopause" role="switch" aria-label="Auto pause"></button>
   </div>
-  <div class="row" id="pin-row" hidden>
-    <div class="row-l">Pin speed<span id="pin-hint"></span></div>
-    <div class="seg" role="radiogroup" aria-label="Pin speed" data-setting="pin">
-      <button role="radio" data-v="off">Off</button>
-      <button role="radio" data-v="chip" id="pin-chip">Bar</button>
-      <button role="radio" data-v="float">Float</button>
-    </div>
+
+  <h2 class="cap sec">Drive screen</h2>
+  <div class="group">
+    <div class="row stack"><div class="row-l">Display<span>Or tap the speed while driving</span></div>
+      <div class="tiles" role="radiogroup" aria-label="Display" data-setting="view">
+        <button role="radio" data-v="gauge"><svg viewBox="0 0 58 50" aria-hidden="true"><path d="M11.3 44.7A25 25 0 1 1 46.7 44.7"/><path class="h" d="M39 19l9-9"/></svg>Dial</button>
+        <button role="radio" data-v="minimal"><b>88</b>Minimal</button>
+      </div></div>
+    <div class="row stack"><div class="row-l">Dial range<span id="range-hint"></span></div>
+      <div class="seg" role="radiogroup" aria-label="Dial range" data-setting="range">
+        <button role="radio" data-v="full">240</button><button role="radio" data-v="city">120</button><button role="radio" data-v="bike">60</button>
+      </div></div>
+    <div class="row"><div class="row-l">Trip stats<span>Distance, average, top speed, altitude</span></div><button class="switch" data-switch="stats" role="switch" aria-label="Trip stats"></button></div>
+    <div class="row"><div class="row-l">Compass</div><button class="switch" data-switch="compass" role="switch" aria-label="Compass"></button></div>
+    <div class="row"><div class="row-l">Last trip card</div><button class="switch" data-switch="last" role="switch" aria-label="Last trip card"></button></div>
   </div>
-  <div class="row" id="pill-row" hidden>
-    <div class="row-l">Smaller pill<span>Needs an extra permission</span></div>
-    <button class="btn small" id="pill-setup">Set up</button>
+
+  <h2 class="cap sec">Look</h2>
+  <div class="group">
+    <div class="row stack"><div class="row-l">Theme</div>
+      <div class="seg icons" role="radiogroup" aria-label="Theme" data-setting="theme">
+        <button role="radio" data-v="system"><svg class="ic" width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path class="dot" d="M12 3a9 9 0 0 1 0 18z"/></svg>System</button><button role="radio" data-v="light"><svg class="ic" width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>Light</button><button role="radio" data-v="dark"><svg class="ic" width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>Dark</button>
+      </div></div>
+    <div class="row"><div class="row-l">Pure black<span>Dark theme. Off uses a soft dark grey</span></div><button class="switch" data-switch="amoled" role="switch" aria-label="Pure black"></button></div>
+    <div class="row stack"><div class="row-l">Font</div>
+      <div class="tiles" role="radiogroup" aria-label="Font" data-setting="font">
+        <button role="radio" data-v="velox"><span class="vel">Aa 120</span>Velox</button>
+        <button role="radio" data-v="system"><span class="sys">Aa 120</span>System</button>
+      </div></div>
+    <div class="row stack"><div class="row-l">Text size<span>Trips, settings and GPS details</span></div>
+      <div class="seg" role="radiogroup" aria-label="Text size" data-setting="size">
+        <button role="radio" data-v="s">Small</button><button role="radio" data-v="m">Normal</button><button role="radio" data-v="l">Large</button>
+      </div></div>
   </div>
-  <h3 class="cap">Look</h3>
-  <div class="row">
-    <div class="row-l">Theme</div>
-    <div class="seg" role="radiogroup" aria-label="Theme" data-setting="theme">
-      <button role="radio" data-v="system">Auto</button>
-      <button role="radio" data-v="dark">Dark</button>
-      <button role="radio" data-v="light">White</button>
-    </div>
+
+  <h2 class="cap sec">Motion and touch</h2>
+  <div class="group">
+    <div class="row"><div class="row-l">Start animation</div><button class="switch" data-switch="intro" role="switch" aria-label="Start animation"></button></div>
+    <div class="row"><div class="row-l">Reduce motion<span>Turns animations off</span></div><button class="switch" data-switch="calm" role="switch" aria-label="Reduce motion"></button></div>
+    <div class="row"><div class="row-l">Haptics</div><button class="switch" data-switch="haptics" role="switch" aria-label="Haptics"></button></div>
   </div>
-  <div class="row">
-    <div class="row-l">Display<span>Or tap the speed</span></div>
-    <div class="seg" role="radiogroup" aria-label="Display" data-setting="view">
-      <button role="radio" data-v="gauge">Dial</button>
-      <button role="radio" data-v="minimal">Minimal</button>
-    </div>
+
+  <h2 class="cap sec">Phone</h2>
+  <div class="group">
+    <div class="row"><div class="row-l">Keep screen on<span>While tracking</span></div><button class="switch" data-switch="wake" role="switch" aria-label="Keep screen on"></button></div>
+    <div class="row" id="install-row" hidden><div class="row-l">Install app<span>Full screen, works offline</span></div><button class="btn small solid" id="install-btn">Install</button></div>
+    <button class="row" id="reset"><span class="row-l">Reset settings<span id="reset-hint">Trips are kept</span></span></button>
   </div>
-  <div class="row">
-    <div class="row-l">Font</div>
-    <div class="seg" role="radiogroup" aria-label="Font" data-setting="font">
-      <button role="radio" data-v="velox">Velox</button>
-      <button role="radio" data-v="system">System</button>
-    </div>
+  <p class="foot">Velox 4.2 · Trips stay on this device</p>
   </div>
-  <h3 class="cap">Phone</h3>
-  <div class="row">
-    <div class="row-l">Keep screen on<span>While tracking</span></div>
-    <button class="switch" data-switch="wake" role="switch" aria-label="Keep screen on"></button>
-  </div>
-  <div class="row">
-    <div class="row-l">Haptics</div>
-    <button class="switch" data-switch="haptics" role="switch" aria-label="Haptics"></button>
-  </div>
-  <div class="row" id="install-row" hidden>
-    <div class="row-l">Install app<span>Full screen, works offline</span></div>
-    <button class="btn small solid" id="install-btn">Install</button>
-  </div>
-  <p class="foot">Velox 4.1 · Trips stay on this device</p>
-</aside>
+</section>
+
+<nav class="nav" id="nav" aria-label="Main">
+  <button data-tab="home" aria-label="Drive" aria-current="page"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg><span>Drive</span></button>
+  <button data-tab="history" aria-label="Trips"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg><span>Trips</span></button>
+  <button data-tab="settings" aria-label="Settings"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle class="dot" cx="12" cy="12" r="3"/></svg><span>Settings</span></button>
+</nav>
 
 <aside class="sheet" id="gps-sheet" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="gps-title" inert>
   <div class="grab"></div>
@@ -592,7 +643,8 @@ const store = {
 };
 const $ = id => document.getElementById(id);
 const A = window.VeloxAndroid || null;
-const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const sysCalm = matchMedia('(prefers-reduced-motion: reduce)');
+const calm = () => flags.calm || sysCalm.matches;
 const NS = 'http://www.w3.org/2000/svg';
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 function svg(tag, attrs, parent) {
@@ -606,16 +658,20 @@ function svg(tag, attrs, parent) {
    Nine marks at equal spacing; values between are linear, so
    everyday speeds get most of the dial. */
 const UNITS = {
-  kmh: { conv: v => v * 3.6,     label: 'km/h', marks: [0, 10, 20, 40, 60, 80, 120, 160, 240], dist: 'km', distConv: km => km, alt: 'm', altConv: m => m, step: 10, first: 60 },
-  mph: { conv: v => v * 2.23694, label: 'mph',  marks: [0, 5, 10, 20, 30, 50, 70, 100, 150],  dist: 'mi', distConv: km => km * 0.621371, alt: 'ft', altConv: m => m * 3.28084, step: 5, first: 40 },
-  ms:  { conv: v => v,           label: 'm/s',  marks: [0, 2, 5, 10, 15, 20, 30, 45, 70],      dist: 'km', distConv: km => km, alt: 'm', altConv: m => m, step: 2, first: 16 }
+  kmh: { conv: v => v * 3.6,     label: 'km/h', marks: [0, 10, 20, 40, 60, 80, 120, 160, 240], city: [0, 10, 20, 30, 40, 60, 80, 100, 120], bike: [0, 5, 10, 15, 20, 30, 40, 50, 60], dist: 'km', distConv: km => km, alt: 'm', altConv: m => m, step: 10, first: 60 },
+  mph: { conv: v => v * 2.23694, label: 'mph',  marks: [0, 5, 10, 20, 30, 50, 70, 100, 150], city: [0, 5, 10, 20, 30, 40, 50, 65, 80], bike: [0, 5, 10, 15, 20, 25, 30, 35, 40], dist: 'mi', distConv: km => km * 0.621371, alt: 'ft', altConv: m => m * 3.28084, step: 5, first: 40 },
+  ms:  { conv: v => v,           label: 'm/s',  marks: [0, 2, 5, 10, 15, 20, 30, 45, 70], city: [0, 2, 5, 8, 12, 16, 20, 28, 35], bike: [0, 2, 4, 6, 8, 10, 12, 14, 16], dist: 'km', distConv: km => km, alt: 'm', altConv: m => m, step: 2, first: 16 }
 };
 const UNIT_ORDER = ['kmh', 'mph', 'ms'];
 let unit = store.get('unit', 'kmh'); if (!UNITS[unit]) unit = 'kmh';
 let viewMode = store.get('view', 'gauge') === 'minimal' ? 'minimal' : 'gauge';
 let themePref = store.get('theme', 'system'); if (!['system', 'dark', 'light'].includes(themePref)) themePref = 'system';
 let fontPref = store.get('font', 'velox') === 'system' ? 'system' : 'velox';
-const flags = { wake: store.get('wake', '1') === '1', haptics: store.get('haptics', '1') === '1', autopause: store.get('autopause', '1') === '1' };
+let range = store.get('range', 'full'); if (!['full', 'city', 'bike'].includes(range)) range = 'full';
+let textSize = store.get('size', 'm'); if (!['s', 'm', 'l'].includes(textSize)) textSize = 'm';
+const flags = {};
+for (const [k, d] of Object.entries({ wake: 1, haptics: 1, autopause: 1, stats: 1, compass: 1, last: 1, amoled: 1, intro: 1, calm: 0 })) flags[k] = store.get(k, String(d)) === '1';
+const marksOf = (u, r) => UNITS[u][r === 'full' ? 'marks' : r], marks = () => marksOf(unit, range);
 let limitMS = parseFloat(store.get('limit', '0')) || 0;
 
 // Speed shown outside the app: 'chip' in the status bar (Android 16+), 'float' over other apps
@@ -647,7 +703,7 @@ function haptic(name, strength) {
 }
 
 function frac(v) {
-  const m = UNITS[unit].marks, n = m.length - 1;
+  const m = marks(), n = m.length - 1;
   if (v <= 0) return 0;
   if (v >= m[n]) return 1;
   let i = 0; while (v > m[i + 1]) i++;
@@ -793,9 +849,9 @@ function buildTicks() {
 function buildDial(animate) {
   const g = $('labels');
   const draw = () => {
-    const u = UNITS[unit], n = u.marks.length - 1;
+    const ms = marks(), n = ms.length - 1;
     g.textContent = '';
-    u.marks.forEach((v, i) => {
+    ms.forEach((v, i) => {
       const p = polar(A0 + (i / n) * SW, 115);
       const t = svg('text', { x: p.x.toFixed(1), y: (p.y + 6.5).toFixed(1) }, g);
       t.style.setProperty('--i', i); t.textContent = v;
@@ -819,7 +875,7 @@ function render(val) {
   handEl.setAttribute('transform', `rotate(${(A0 + f * SW).toFixed(2)} ${CX} ${CY})`);
   const shown = Math.round(val);
   if (shown !== lastShown) { for (const n of numbers) n.textContent = shown; lastShown = shown; }
-  const lit = on ? Math.floor(f * (UNITS[unit].marks.length - 1) + 1e-6) : -1;
+  const lit = on ? Math.floor(f * (marks().length - 1) + 1e-6) : -1;
   if (lit !== lastLit) {
     [...$('labels').children].forEach((t, i) => t.classList.toggle('on', i <= lit));
     if (lastLit >= -1 && lit > lastLit && lit > 0 && meterState === 'live') haptic('detent', 0.5);
@@ -827,59 +883,79 @@ function render(val) {
   }
 }
 
-/* ── Dial open / close animation ───────────────────────────
-   idle ring → grows to the full track → gap opens at the bottom
-   → ticks, hand and labels → speed readout. */
-const IDLE = { r: 80, w: 3, gap: 0 }, FULL = { r: R, w: TRACK_W, gap: 0 }, OPEN = { r: R, w: TRACK_W, gap: 90 };
-let meterState = 'idle', morphRaf = null, closeWait = null, ringNow = { ...IDLE };
-const lerp = (a, b, t) => a + (b - a) * t;
-const eOut = t => 1 - Math.pow(1 - t, 3), eInOut = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-
-function morph(steps, done) {
-  cancelAnimationFrame(morphRaf);
-  if (reduceMotion) { ringNow = { ...steps[steps.length - 1].to }; setRing(ringNow.r, ringNow.w, ringNow.gap); done(); return; }
-  let i = 0, from = { ...ringNow }, t0 = performance.now();
-  const tick = now => {
-    const s = steps[i], p = Math.min(1, Math.max(0, now - t0) / s.ms), e = s.ease(p);
-    ringNow = { r: lerp(from.r, s.to.r, e), w: lerp(from.w, s.to.w, e), gap: lerp(from.gap, s.to.gap, e) };
-    setRing(ringNow.r, ringNow.w, ringNow.gap);
-    if (p >= 1) { i++; from = { ...ringNow }; t0 = now; if (i >= steps.length) { done(); return; } }
-    morphRaf = requestAnimationFrame(tick);
-  };
-  morphRaf = requestAnimationFrame(tick);
-}
-/* Launch: the logo's needle sweeps to the end and settles at the logo pose, then the
-   arc closes into the Start ring. Start can be tapped at any moment. */
-let introRaf = null;
-function playIntro() {
-  if (reduceMotion || meterState !== 'idle') return;
-  const m = $('meter'), arc = $('intro-arc'), hand = $('intro-hand'), POSE = 2 / 3;
-  arc.setAttribute('d', ringPath(IDLE.r, 90));
-  ringNow = { r: IDLE.r, w: 13, gap: 90 }; setRing(IDLE.r, 13, 90);
-  m.classList.add('intro');
-  const t0 = performance.now();
+/* ── Launch, and opening and closing the dial ──────────────
+   Each is one movement on one clock: everything on screen is placed from the same t.
+   A slow frame slows the clock down instead of making things jump. */
+const IDLE = { r: 80, w: 3, gap: 0 }, OPEN = { r: R, w: TRACK_W, gap: 90 };
+let meterState = 'idle', closeWait = null, ringNow = { ...IDLE };
+const lerp = (a, b, t) => a + (b - a) * t, clamp = t => Math.max(0, Math.min(1, t));
+const glide = t => { const s = Math.pow(t, .8); return s * s * s * (s * (6 * s - 15) + 10); }; // soft start, long soft landing
+function animate(ms, draw) {
+  let t = 0, last = null, id;
   const step = now => {
-    const t = Math.max(0, now - t0);
-    const f = t < 700 ? eInOut(t / 700) : lerp(1, POSE, eInOut(Math.min(1, (t - 700) / 480)));
-    arc.setAttribute('stroke-dashoffset', (1000 * (1 - f)).toFixed(1));
-    hand.setAttribute('transform', `rotate(${(A0 + f * SW).toFixed(2)} ${CX} ${CY})`);
-    if (t >= 1330) { endIntro(); morph([{ to: IDLE, ms: 520, ease: eInOut }], () => {}); return; }
-    introRaf = requestAnimationFrame(step);
+    if (last !== null) t = Math.min(1, t + Math.max(0, Math.min(now - last, 34)) / ms);
+    last = now;
+    if (t < 1) id = requestAnimationFrame(step);
+    draw(t);
   };
-  step(t0);
+  id = requestAnimationFrame(step);
+  return () => cancelAnimationFrame(id);
 }
-function endIntro() { cancelAnimationFrame(introRaf); introRaf = null; $('meter').classList.remove('intro'); }
+
+let stopMorph = () => {}, stopIntro = null;
+function morph(to, ms, mid) {
+  stopMorph();
+  const from = { ...ringNow }; let passed = false;
+  const draw = t => {
+    const e = glide(t);
+    ringNow = { r: lerp(from.r, to.r, e), w: lerp(from.w, to.w, e), gap: lerp(from.gap, to.gap, e) };
+    setRing(ringNow.r, ringNow.w, ringNow.gap);
+    if (t >= .5 && !passed) { passed = true; mid(); }
+  };
+  if (calm()) draw(1); else stopMorph = animate(ms, draw);
+}
+/* The hand runs once around and draws the Start ring behind it; the rest fades in as it lands. */
+function playIntro() {
+  if (calm() || !flags.intro || meterState !== 'idle' || tracking) { endIntro(); return; }
+  const ring = $('intro-ring'), hand = $('intro-hand'), go = $('go'), around = [document.querySelector('.brand'), $('status'), $('nav')];
+  const draw = t => {
+    const f = glide(t), show = 1 - Math.pow(1 - clamp((t - .45) / .55), 3), len = 15 * (1 - clamp((t - .72) / .28));
+    ring.setAttribute('stroke-dashoffset', (1000 * (1 - f)).toFixed(2));
+    hand.setAttribute('y1', 92 - len); hand.setAttribute('y2', 92 + len);
+    hand.setAttribute('transform', `rotate(${(180 + 360 * f).toFixed(2)} ${CX} ${CY})`);
+    hand.style.opacity = Math.min(1, len / 3);
+    go.style.opacity = show; go.style.transform = `translate(-50%,-50%) scale(${(.94 + .06 * show).toFixed(4)})`;
+    for (const e of around) e.style.opacity = show;
+    if (t >= 1) endIntro();
+  };
+  $('meter').classList.add('intro'); draw(0);
+  document.documentElement.classList.remove('boot');
+  stopIntro = animate(1100, draw);
+}
+function endIntro() {
+  if (stopIntro) { stopIntro(); stopIntro = null; }
+  document.documentElement.classList.remove('boot'); $('meter').classList.remove('intro');
+  for (const e of [$('go'), document.querySelector('.brand'), $('status'), $('nav')]) { e.style.opacity = ''; e.style.transform = ''; }
+}
+// Runs once the fonts are in, so nothing loads or shifts while it moves
+function launch() {
+  const fonts = document.fonts ? Promise.all(['400 40px "Bebas Neue"', '600 16px "Barlow Condensed"'].map(f => document.fonts.load(f))) : Promise.resolve();
+  Promise.race([fonts, new Promise(ok => setTimeout(ok, 600))]).catch(() => {}).then(() => {
+    androidCall('ready'); // the app has held back its first frame until now
+    requestAnimationFrame(() => requestAnimationFrame(playIntro));
+  });
+}
+
 function openDial() {
   clearTimeout(closeWait); closeWait = null;
   if (meterState === 'live' || meterState === 'opening') return;
   meterState = 'opening'; endIntro();
   const m = $('meter');
   m.classList.remove('idle');
-  morph([{ to: FULL, ms: 420, ease: eOut }, { to: OPEN, ms: 380, ease: eInOut }], () => {
+  morph(OPEN, 680, () => {
     meterState = 'live'; m.classList.add('live');
     // One light tick per dial label as it fades in, in step with the CSS stagger
-    if (!reduceMotion) UNITS[unit].marks.forEach((_, i) =>
-      setTimeout(() => { if (meterState === 'live') haptic('detent', 0.2 + i * 0.06); }, 100 + i * 60));
+    if (!calm()) marks().forEach((_, i) => { if (i % 2 === 0) setTimeout(() => { if (meterState === 'live') haptic('detent', 0.2 + i * 0.06); }, i * 30); });
   });
 }
 function closeDial() {
@@ -887,10 +963,7 @@ function closeDial() {
   meterState = 'closing';
   const m = $('meter');
   m.classList.remove('live');
-  closeWait = setTimeout(() => {
-    closeWait = null;
-    morph([{ to: FULL, ms: 320, ease: eInOut }, { to: IDLE, ms: 420, ease: eOut }], () => { meterState = 'idle'; m.classList.add('idle'); });
-  }, 260);
+  closeWait = setTimeout(() => { closeWait = null; morph(IDLE, 620, () => { meterState = 'idle'; m.classList.add('idle'); }); }, 120);
 }
 
 /* ── Animation loop ────────────────────────────────────── */
@@ -932,8 +1005,8 @@ function refreshStats() {
   setText('stat-dist', fmtDist(trip.dist)); setText('dist-unit', u.dist);
   setText('stat-alt', lastFix && lastFix.alt != null ? Math.round(u.altConv(lastFix.alt)) : '—'); setText('alt-unit', u.alt);
 }
-function setStatus(state, text, bars) {
-  $('status').dataset.state = state; $('status').dataset.bars = bars || 0; setText('status-text', text);
+function setStatus(state, text) {
+  $('status').dataset.state = state; setText('status-text', text);
   // The HUD says so when the speed can't be trusted
   setText('hud-u', state === 'lock' ? UNITS[unit].label : text);
 }
@@ -962,7 +1035,7 @@ function showFix(c, state) {
   if (lastAnyFixAt) { const gap = now - lastAnyFixAt; if (gap < 10000) fixGap = fixGap ? fixGap * 0.7 + gap * 0.3 : gap; }
   lastAnyFixAt = now; fixCount++;
   lastFix = { lat: c.latitude, lon: c.longitude, acc, alt: c.altitude, altAcc: c.altitudeAccuracy, heading: c.heading, at: now };
-  if (acc != null) setStatus(good && acc < 33 ? 'lock' : 'weak', (good ? 'GPS ±' : 'Weak ±') + Math.round(acc) + ' m', acc <= 5 ? 4 : acc <= 10 ? 3 : acc <= 20 ? 2 : 1);
+  if (acc != null) setStatus(good && acc < 33 ? 'lock' : 'weak', (good ? 'GPS ±' : 'Weak ±') + Math.round(acc) + ' m');
   if (!wasLocked && good) { wasLocked = true; const b = document.querySelector('.brand'); b.classList.remove('lock'); void b.offsetWidth; b.classList.add('lock'); haptic('lock'); }
   note(good ? '' : 'GPS is too vague to measure speed. Open sky helps.');
   // Too vague for speed or distance. The stale timer keeps running, so an old speed clears.
@@ -1155,9 +1228,11 @@ const topLayer = () => layers.length ? layers[layers.length - 1].id : '';
 function syncLayers() {
   layers.forEach((l, i) => { $(l.id).inert = i < layers.length - 1; });
   $('app').inert = layers.length > 0;
-  const sheets = layers.filter(l => $(l.id).classList.contains('sheet')).length;
-  $('scrim').classList.toggle('open', sheets > 0);
-  $('scrim').style.zIndex = sheets > 1 ? 22 : ''; // dims the sheet underneath too
+  $('scrim').classList.toggle('open', layers.some(l => $(l.id).classList.contains('sheet')));
+  // The bar works on the main screen and on the tabs, not under a sheet or a detail page
+  const tab = layers.length && $(layers[0].id).classList.contains('tab') ? layers[0].id : 'home';
+  $('nav').inert = layers.length > (tab === 'home' ? 0 : 1);
+  document.querySelectorAll('[data-tab]').forEach(b => { if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
 }
 let gpsTimer = null;
 function openLayer(id) {
@@ -1180,6 +1255,17 @@ function closeTop() {
   if (l.id === 'hud') setHud(false);
   if (l.focus && l.focus.isConnected) l.focus.focus({ preventScroll: true });
 }
+function goTab(id) {
+  const open = layers.length ? layers[0] : null;
+  if (id === (open ? open.id : 'home')) { if (open) $(id).scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' }); return; }
+  if (id === 'home') { back(); return; }
+  if (id === 'history') renderHistory();
+  if (!open) { openLayer(id); return; }
+  // From tab to tab: same place in the history
+  const old = $(open.id); old.classList.remove('open'); old.inert = true;
+  open.id = id; $(id).scrollTop = 0; $(id).classList.add('open'); syncLayers(); haptic('select');
+}
+document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => goTab(b.dataset.tab)));
 function back() { if (!layers.length) return false; if (A) closeTop(); else history.back(); return true; }
 window.veloxBack = back;
 window.addEventListener('popstate', closeTop);
@@ -1228,19 +1314,18 @@ async function renderHistory() {
   const list = $('history-list'), out = [];
   const km = trips.reduce((s, t) => s + t.dist, 0);
   $('history-sum').textContent = trips.length ? `${trips.length} ${trips.length === 1 ? 'trip' : 'trips'} · ${fmtDist(km)} ${UNITS[unit].dist}` : '';
-  let month = '';
+  let month = '', group = null;
   for (const t of trips) {
     const m = new Date(t.start).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
-    if (m !== month) { month = m; out.push(el('h2', 'month cap', m)); }
+    if (m !== month) { month = m; group = el('div', 'group'); out.push(el('h2', 'cap sec', m), group); }
     const b = el('button', 'trip');
-    fillTrip(b, t, `${fmtDay(t.start)}, ${fmtTime(t.start)} · ${fmtDur(t.moving)}`);
+    fillTrip(b, t, `${new Date(t.start).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' })}, ${fmtTime(t.start)} · ${fmtDur(t.moving)}`);
     b.addEventListener('click', () => openTrip(t));
-    out.push(b);
+    group.append(b);
   }
   if (!trips.length) { const e = el('p', 'empty'); e.append(el('b', '', 'No trips yet'), 'Tap Start and drive. Your route is saved when you stop.'); out.push(e); }
   list.replaceChildren(...out);
 }
-$('open-history').addEventListener('click', () => { renderHistory(); openLayer('history'); });
 
 /* ── Trip page ─────────────────────────────────────────── */
 let shown = null; // { meta, points }
@@ -1374,8 +1459,13 @@ function setUnit(u, animate) {
   render(needleSpeed); buildDial(animate && changed);
   // Keep the alert on a round number in the new unit
   if (changed && limitMS > 0) { const n = UNITS[u]; limitMS = Math.max(n.step, Math.round(n.conv(limitMS) / n.step) * n.step) / n.conv(1); store.set('limit', limitMS); }
-  refreshStats(); renderLimit(); syncPin();
+  refreshStats(); renderLimit(); syncPin(); syncRange();
   if (changed) refreshLast();
+}
+function syncRange() {
+  document.querySelectorAll('[data-setting="range"] button').forEach(b => { const m = marksOf(unit, b.dataset.v); b.textContent = m[m.length - 1]; });
+  setText('range-hint', { full: 'Road and motorway', city: 'City driving', bike: 'Cycling and running' }[range] + ', in ' + UNITS[unit].label);
+  syncSeg('range', range);
 }
 function nextUnit(dir) { setUnit(UNIT_ORDER[(UNIT_ORDER.indexOf(unit) + dir + 3) % 3], true); haptic('select'); }
 $('unit').addEventListener('click', () => nextUnit(1));
@@ -1397,13 +1487,30 @@ function applyTheme() {
   const light = A && A.isNight ? !androidCall('isNight', true) : mq.matches;
   const t = themePref === 'system' ? (light ? 'light' : 'dark') : themePref;
   document.documentElement.setAttribute('data-theme', t);
-  document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute('content', t === 'light' ? '#FFFFFF' : '#000000'));
+  document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute('content', t === 'light' ? '#FFFFFF' : flags.amoled ? '#000000' : '#121211'));
   syncSeg('theme', themePref); androidCall('setTheme', 0, themePref, t === 'light');
 }
 window.veloxTheme = applyTheme;
 mq.addEventListener('change', () => { if (themePref === 'system') applyTheme(); });
 function applyFont() { document.documentElement.setAttribute('data-font', fontPref); syncSeg('font', fontPref); }
 function syncSeg(name, val) { document.querySelectorAll(`[data-setting="${name}"] button`).forEach(b => b.setAttribute('aria-checked', b.dataset.v === val)); }
+function applySize() {
+  document.querySelectorAll('.page-in,.sheet').forEach(e => { e.style.zoom = { s: .9, m: 1, l: 1.15 }[textSize]; });
+  syncSeg('size', textSize);
+}
+// Settings that only switch a class
+function applyFlags() {
+  for (const k of ['stats', 'compass', 'last']) document.body.classList.toggle('no-' + k, !flags[k]);
+  const c = document.documentElement.classList;
+  c.toggle('soft', !flags.amoled); c.toggle('calm', flags.calm);
+}
+let resetTimer = null;
+$('reset').addEventListener('click', () => {
+  if (tracking) { setText('reset-hint', 'Stop the trip first'); return; }
+  if (!resetTimer) { setText('reset-hint', 'Tap again to reset'); haptic('tap'); resetTimer = setTimeout(() => { resetTimer = null; setText('reset-hint', 'Trips are kept'); }, 3000); return; }
+  try { Object.keys(localStorage).filter(k => k.startsWith('velox-')).forEach(k => localStorage.removeItem(k)); } catch (e) {}
+  location.reload();
+});
 function syncSwitches() { document.querySelectorAll('[data-switch]').forEach(b => b.setAttribute('aria-checked', flags[b.dataset.switch])); }
 
 function renderLimit() {
@@ -1424,7 +1531,6 @@ $('lim-dn').addEventListener('click', () => stepLimit(-1));
 
 $('speed').addEventListener('click', toggleView);
 $('speed').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleView(); } });
-$('open-settings').addEventListener('click', () => openLayer('sheet'));
 document.querySelectorAll('[data-setting]').forEach(seg => seg.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; haptic('select');
   const k = seg.dataset.setting, v = b.dataset.v;
@@ -1434,12 +1540,15 @@ document.querySelectorAll('[data-setting]').forEach(seg => seg.addEventListener(
   if (k === 'view') { viewMode = v; applyView(); }
   if (k === 'theme') { themePref = v; applyTheme(); }
   if (k === 'font') { fontPref = v; applyFont(); }
+  if (k === 'range') { range = v; syncRange(); buildDial(true); }
+  if (k === 'size') { textSize = v; applySize(); }
 }));
 document.querySelectorAll('[data-switch]').forEach(b => b.addEventListener('click', () => {
   const k = b.dataset.switch;
   flags[k] = !flags[k]; store.set(k, flags[k] ? '1' : '0'); syncSwitches(); haptic(flags[k] ? 'on' : 'off');
   if (k === 'wake') { if (!flags.wake) releaseWake(); else if (tracking) requestWake(); }
   if (k === 'autopause') updateClock();
+  applyFlags(); if (k === 'amoled') applyTheme();
 }));
 
 /* ── Pinned speed (Android app) ────────────────────────── */
@@ -1558,9 +1667,9 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:' && !A) {
 /* ── Init ──────────────────────────────────────────────── */
 window.veloxInsets = (...px) => ['top', 'right', 'bottom', 'left'].forEach((k, i) => document.documentElement.style.setProperty('--app-' + k, px[i] + 'px'));
 const insets = androidCall('insets', ''); if (insets) window.veloxInsets(...insets.split(','));
-applyTheme(); applyView(); applyFont(); syncSwitches();
+applyTheme(); applyView(); applyFont(); applySize(); applyFlags(); syncSwitches();
 setRing(IDLE.r, IDLE.w, IDLE.gap);
-buildTicks(); setUnit(unit, false); playIntro();
+buildTicks(); setUnit(unit, false); launch();
 refreshLast(); recover().catch(() => {});
 }
 </script>

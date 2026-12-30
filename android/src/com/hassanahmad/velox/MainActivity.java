@@ -16,6 +16,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
@@ -24,6 +25,7 @@ import android.util.Rational;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
@@ -56,6 +58,7 @@ public final class MainActivity extends Activity {
     private WebView web;
     private boolean webGone;
     private boolean wantPip;
+    private volatile boolean ready;
     private String pendingOrigin;
     private GeolocationPermissions.Callback pendingCallback;
     private LocationManager locations;
@@ -110,6 +113,7 @@ public final class MainActivity extends Activity {
         locations = (LocationManager) getSystemService(LOCATION_SERVICE);
         web.addJavascriptInterface(new Bridge(), "VeloxAndroid");
         setContentView(web);
+        holdFirstFrame();
         web.setHapticFeedbackEnabled(true);
         vibrator = Build.VERSION.SDK_INT >= 31
             ? ((VibratorManager) getSystemService(VIBRATOR_MANAGER_SERVICE)).getDefaultVibrator()
@@ -138,6 +142,19 @@ public final class MainActivity extends Activity {
         hideSystemBars();
         if (Build.VERSION.SDK_INT >= 33) registerBack();
         web.loadUrl("https://" + HOST + "/index.html");
+    }
+
+    /** Keeps the launch screen up until the page is ready, so its animation starts whole. */
+    private void holdFirstFrame() {
+        long limit = SystemClock.uptimeMillis() + 2500;
+        web.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+            @Override public boolean onPreDraw() {
+                if (!ready && SystemClock.uptimeMillis() < limit) return false;
+                web.getViewTreeObserver().removeOnPreDrawListener(this);
+                return true;
+            }
+        });
+        if (Build.VERSION.SDK_INT >= 31) getSplashScreen().setOnExitAnimationListener(v -> v.remove());
     }
 
     private void registerBack() {
@@ -339,6 +356,7 @@ public final class MainActivity extends Activity {
             return "ok";
         }
         @JavascriptInterface public String insets() { return insets; }
+        @JavascriptInterface public void ready() { ready = true; }
         @JavascriptInterface public boolean isNight() { return night(); }
         /** Remembers the choice for the next launch, and keeps swiped-in system bars readable. */
         @JavascriptInterface public void setTheme(String choice, boolean light) {

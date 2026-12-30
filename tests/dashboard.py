@@ -146,7 +146,7 @@ with sync_playwright() as playwright:
     page.reload()
     page.clock.run_for(1000)
     until(page, "document.getElementById('last').textContent.includes('Home <b> & work')")
-    page.locator("#open-history").click()
+    page.locator('[data-tab="history"]').click()
     page.clock.run_for(600)
     assert "1 trip · 0.60 km" in page.locator("#history-sum").text_content()
 
@@ -158,7 +158,7 @@ with sync_playwright() as playwright:
     page.locator("#trip-delete").click()
     until(page, "document.querySelector('.empty') && !document.getElementById('trip').classList.contains('open')")
     page.clock.run_for(600)
-    page.locator("#history [data-back]").click()
+    page.locator('[data-tab="home"]').click()
     until(page, "!document.querySelector('.page.open')")
     page.clock.run_for(600)
 
@@ -185,8 +185,35 @@ with sync_playwright() as playwright:
     assert "tracking" not in page.locator("body").get_attribute("class")
     page.clock.run_for(4000)
 
+    # Tabs switch in place, back returns to the drive screen
+    page.locator('[data-tab="history"]').click()
+    page.locator('[data-tab="settings"]').click()
+    assert page.evaluate("[...document.querySelectorAll('.page.open')].map(e => e.id).join()") == "settings"
+    page.go_back()
+    until(page, "!document.querySelector('.page.open')")
+    assert page.locator('[data-tab="home"]').get_attribute("aria-current") == "page"
+
+    # Options change the drive screen
+    page.locator('[data-tab="settings"]').click()
+    page.clock.run_for(600)
+    page.locator('[data-setting="range"] [data-v="bike"]').click()
+    page.locator('[data-switch="stats"]').click()
+    page.locator('[data-switch="calm"]').click()
+    page.reload()
+    page.clock.run_for(500)
+    assert page.locator("#labels text").last.text_content() == "60"
+    assert "no-stats" in page.locator("body").get_attribute("class")
+    assert "calm" in page.locator("html").get_attribute("class")
+    page.locator('[data-tab="settings"]').click()
+    page.locator("#reset").click()
+    page.locator("#reset").click()
+    until(page, "document.body && !document.body.classList.contains('no-stats') && !document.querySelector('.page.open')")
+    page.clock.run_for(500)
+    assert page.locator("#labels text").last.text_content() == "240"
+    until(page, "document.getElementById('last').textContent.includes('Last trip')")
+
     # Settings persist
-    page.locator("#open-settings").click()
+    page.locator('[data-tab="settings"]').click()
     page.locator('[data-setting="theme"] [data-v="light"]').click()
     page.locator('[data-setting="font"] [data-v="system"]').click()
     page.reload()
@@ -219,7 +246,7 @@ with sync_playwright() as playwright:
             const room = cta.clientWidth - 2 * parseFloat(getComputedStyle(cta).paddingLeft) - inner;
             if (room < 10) return 'stop button is too tight: ' + room;
             const box = s => document.querySelector(s).getBoundingClientRect();
-            const boxes = ['.top', '#meter', '.panel', '#note'].map(s => [s, box(s)]);
+            const boxes = ['.top', '#meter', '.panel', '#note', '#nav'].map(s => [s, box(s)]);
             for (const [s, r] of boxes) if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) return s + ' leaves the screen ' + [r.left, r.top, r.right, r.bottom];
             for (const [s, a] of boxes) for (const [t, b] of boxes)
                 if (s < t && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) return s + ' overlaps ' + t;
@@ -270,19 +297,18 @@ with sync_playwright() as playwright:
     page.evaluate("phone.night = true; veloxTheme()")
     assert page.locator("html").get_attribute("data-theme") == "dark"
     # Start works while the logo is still sweeping
-    page.clock.run_for(300)
-    assert "intro" in page.locator("#meter").get_attribute("class")
+    until(page, "document.getElementById('meter').classList.contains('intro')")
     page.locator("#go").click()
     page.clock.run_for(3000)
     assert page.locator("#meter").get_attribute("class").split() == ["meter", "live"]
-    page.locator("#open-settings").click()
+    page.locator('[data-tab="settings"]').click()
     page.locator('[data-setting="pin"] [data-v="float"]').click()
     assert page.evaluate("phone.pip") is True
     assert page.locator("#pin-hint").text_content() == "In a small window"
     page.locator("#pill-setup").click()
     page.clock.run_for(600)
     page.evaluate("veloxBack()")
-    assert "open" in page.locator("#scrim").get_attribute("class").split()
+    assert page.evaluate("[...document.querySelectorAll('.open')].map(e => e.id).join()") == "settings"
     page.evaluate("phone.float = 'ok'; document.dispatchEvent(new Event('visibilitychange'))")
     assert page.evaluate("phone.pip") is False and not page.locator("#pill-row").is_visible()
     page.evaluate("veloxBack()")
