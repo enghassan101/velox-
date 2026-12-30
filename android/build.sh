@@ -7,7 +7,7 @@ out="${VELOX_OUT:-$PWD/../build/android}"
 if [[ -n "${VELOX_KEYSTORE:-}" ]]; then
   : "${VELOX_STORE_PASS:?Provide the keystore password}" "${VELOX_KEY_ALIAS:?Provide the key alias}"
 else
-  VELOX_KEYSTORE="$HOME/.android/velox-preview.p12"
+  VELOX_KEYSTORE="${VELOX_PREVIEW_STORE:-$HOME/.android/velox-preview.p12}"
   VELOX_KEY_ALIAS=velox-preview
   VELOX_STORE_PASS=android
   if [[ ! -f "$VELOX_KEYSTORE" ]]; then
@@ -17,7 +17,7 @@ else
   fi
 fi
 export VELOX_KEYSTORE VELOX_KEY_ALIAS VELOX_STORE_PASS VELOX_KEY_PASS="${VELOX_KEY_PASS:-$VELOX_STORE_PASS}"
-gradle --console=plain :app:testReleaseUnitTest :app:assembleRelease
+gradle --console=plain :app:testDebugUnitTest :app:assembleRelease
 mkdir -p "$out"
 cp app/build/outputs/apk/release/app-release.apk "$out/velox-universal.apk"
 bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
