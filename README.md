@@ -30,7 +30,7 @@ The APK bundles the web app, so it works offline from the first launch. It uses 
 - Fixes worse than ±35 m do not count toward speed or distance.
 - Distance only grows once you move further than the GPS noise, so standing still adds nothing.
 - Speed comes from the GPS chip. When a phone gives none, Velox works it out from distance and time.
-- If no good fix arrives for 15 seconds, speed drops to 0 and the status shows **Signal lost**.
+- If no good fix arrives for 15 seconds, speed drops to 0 and the status shows **No signal**.
 - Auto pause (on by default) leaves stops out of the trip time and the average. Turn it off in Settings to count them.
 - No IP lookup: location only comes from the device.
 - The hand sleeps when it has reached the current speed, so an idle screen does no drawing work.

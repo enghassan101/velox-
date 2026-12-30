@@ -985,7 +985,7 @@ function onStale() {
     staleTimer = setTimeout(onStale, STALE_MS); // look again in case fixes stop altogether
   }
   else if (!lastAnyFixAt) note('Still looking for satellites…');
-  else { setStatus('search', 'Signal lost'); note('Waiting for a fresh GPS fix…'); }
+  else { setStatus('search', 'No signal'); note('Waiting for a fresh GPS fix…'); }
   refreshGps(); startLoop();
 }
 function onError(err) {

@@ -98,7 +98,7 @@ with sync_playwright() as playwright:
     # Vague fixes still coming in read as a weak signal; silence means lost
     assert page.locator("#status-text").text_content() == "Weak signal"
     page.clock.run_for(16000)
-    assert page.locator("#status-text").text_content() == "Signal lost"
+    assert page.locator("#status-text").text_content() == "No signal"
 
     # Hold to stop, then restart at once: the dial must stay open
     hold_stop(page)
@@ -228,7 +228,7 @@ with sync_playwright() as playwright:
         assert not problem, (width, height, problem)
     # The header keeps its place with the longest status in the widest font
     page.set_viewport_size({"width": 360, "height": 780})
-    page.evaluate("document.getElementById('status-text').textContent = 'Signal lost'")
+    page.evaluate("document.getElementById('status-text').textContent = 'No signal'")
     fit = page.evaluate("[document.querySelector('.top').scrollWidth - document.querySelector('.top').clientWidth, document.getElementById('status-text').scrollWidth - document.getElementById('status-text').clientWidth]")
     assert max(fit) <= 1, fit
 
