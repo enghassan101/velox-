@@ -101,7 +101,7 @@ fun Settings(scroll: ScrollState, padding: PaddingValues, phone: Phone, customiz
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Step("−", "Lower alert") { step(-1) }
-                Box(Modifier.width(80.dp), Alignment.Center) { if (prefs.limit > 0) Num(unit.speed(prefs.limit.toDouble()), 26, unit.label) else Bold("Off", 18, c.text2) }
+                Box(Modifier.weight(1f, false).width(80.dp), Alignment.Center) { if (prefs.limit > 0) Num(unit.speed(prefs.limit.toDouble()), 26, unit.label) else Bold("Off", 18, c.text2) }
                 Step("+", "Raise alert") { step(1) }
             }
         }

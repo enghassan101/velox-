@@ -150,16 +150,20 @@ def bar_hidden():
     return all(max(raw[16 + (y * width + x) * 4:][:3]) < 120 for y in (9, 12, 15) for x in range(300, 400))
 
 
+def fresh():
+    """The old app is a web page. uiautomator can lose sight of it after typing, until the app starts anew."""
+    time.sleep(8)  # the page saves its settings with a delay
+    adb("shell", "am", "force-stop", package)
+    launch()
+    time.sleep(3)
+
+
 def web(label):
-    """The old app is a web page, and uiautomator sometimes sees nothing of it until it is opened again."""
     for _ in range(4):
         try:
             return wait_for(label, seconds=15)
         except AssertionError:
-            key("HOME")
-            time.sleep(1)
-            launch()
-            time.sleep(2)
+            fresh()
     return wait_for(label)
 
 
@@ -336,10 +340,11 @@ def suite_upgrade():
     key("ENTER")
     time.sleep(1)
     back()
+    fresh()
     record(7, 16, "Start tracking")
     hold_to_stop()
     wait_for("Total")
-    back()
+    fresh()
     tap("Settings")
     tap("mph")
     time.sleep(1)
@@ -349,7 +354,7 @@ def suite_upgrade():
     miles = lambda: sorted(m for v, _ in nodes() for m in re.findall(r"\b\d\.\d\d\b", v))
     before = miles()
     # The app can be closed while a trip still records
-    back()
+    fresh()
     web("Start tracking")
     tap("Start tracking")
     wait_for("Hold to stop")

@@ -36,7 +36,7 @@ The app uses the package ID `com.hassanahmad.velox.preview`, so it installs next
 
 **Settings > Customize** has every part of the look, with a search field on top:
 
-- **Colour**: theme (System follows the phone, or fixed Light or Dark), eight accents plus a custom one, three backgrounds (Black, Carbon, Ink; White, Paper, Mist in light), and a soft glow behind the dial with its strength.
+- **Colour**: theme (System follows the phone, or fixed Light or Dark), eight accents plus a custom one, three backgrounds (Black, Carbon, Ink; White, Paper, Mist in light), and a glow behind the dial, off unless you want it.
 - **Shape**: corner rounding from 0 to 40 dp, and the Velox or the phone's own font.
 - **Drive**: four dials (Classic, Arc, Ticks, Minimal), dial range, three start controls (Ring, Pill, Slide), and what the drive screen shows.
 
