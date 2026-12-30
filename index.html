@@ -778,6 +778,7 @@ async function tx(mode, fn) {
   const d = await db();
   return new Promise((ok, no) => {
     const t = d.transaction(['trips', 'points'], mode), req = fn(t.objectStore('trips'), t.objectStore('points'));
+    if (mode === 'readwrite' && t.commit) t.commit(); // written even if the app closes this instant
     t.oncomplete = () => ok(req && req.result); t.onerror = t.onabort = () => no(t.error);
   });
 }

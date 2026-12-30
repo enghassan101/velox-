@@ -33,7 +33,12 @@ def until(page, script):
         if page.evaluate(script):
             return
         time.sleep(0.05)
-    raise AssertionError(f"Never true: {script}")
+    state = page.evaluate("""async () => {
+        const names = await new Promise(done => { const open = indexedDB.open('velox', 1); open.onerror = () => done('no database');
+            open.onsuccess = () => { const all = open.result.transaction('trips').objectStore('trips').getAll(); all.onsuccess = () => done(all.result.map(t => t.name)); }; });
+        const text = id => document.getElementById(id).textContent;
+        return { stored: names, last: text('last'), note: text('note'), open: [...document.querySelectorAll('.open')].map(e => e.id) }; }""")
+    raise AssertionError(f"Never true: {script}\n{state}")
 
 
 def hold_stop(page):
