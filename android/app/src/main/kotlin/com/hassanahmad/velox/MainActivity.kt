@@ -167,14 +167,14 @@ class MainActivity : ComponentActivity(), Phone {
         }
     }
     override fun onWindowFocusChanged(focus: Boolean) { super.onWindowFocusChanged(focus); if (focus) { hideTries = 0; applyBars(); checkBars() } }
-    /** Android can lose the request to hide the bar while a window opens. Look at what is really there and ask again. */
+    /** The theme opens the window without a status bar. Android can still lose the request to hide the bar while a window opens. Look at what is really there and ask again. */
     private var hideTries = 0
     private val hideAgain = Runnable {
         if (Build.VERSION.SDK_INT >= 30 && hasWindowFocus() && hideTries < 6 && window.decorView.rootWindowInsets?.isVisible(WindowInsets.Type.statusBars()) == true) {
             hideTries++
+            // Asking twice for the same thing does nothing, so take the request back first
             window.insetsController?.show(WindowInsets.Type.statusBars())
-            applyBars()
-            checkBars()
+            window.decorView.postDelayed({ applyBars(); checkBars() }, 60)
         }
     }
     private fun checkBars() { window.decorView.removeCallbacks(hideAgain); window.decorView.postDelayed(hideAgain, 350) }

@@ -351,7 +351,7 @@ def suite_upgrade():
     tap("Trips", True)
     time.sleep(1)
     shot("old-trips")
-    miles = lambda: sorted(m for v, _ in nodes() for m in re.findall(r"\b\d\.\d\d\b", v))
+    miles = lambda: sorted(m for v, _ in nodes() for m in re.findall(r"\d\.\d\d(?!\d)", v))
     before = miles()
     # The app can be closed while a trip still records
     fresh()
@@ -371,7 +371,7 @@ def suite_upgrade():
     shot("new-trips")
     after = miles()
     print("Distances before and after:", before, after)
-    assert before and not [m for m in set(before) if m not in after and m != before[-1]], "Distances changed"
+    assert len(before) == 3 and all(m in after for m in before[:-1]), "Distances changed"  # the largest is the total
     tap("Q7")
     wait_for("mph")
     time.sleep(1)
@@ -401,8 +401,17 @@ def suite_looks():
     night(True)
     launch()
     wait_for("Settings")
+    # Cold starts race with Android's own launch screen, so look more than once
+    shown = []
+    for n in range(8):
+        time.sleep(3)
+        if not bar_hidden():
+            shown.append(n)
+            shot(f"status-bar-{n}")
+        adb("shell", "am", "force-stop", package)
+        launch()
     time.sleep(3)
-    assert bar_hidden(), "The status bar shows after launch"
+    assert not shown, f"The status bar shows after launch {shown}"
     record(0, 17)
     shot("dial-classic")
     assert bar_hidden(), "The status bar shows while driving"
