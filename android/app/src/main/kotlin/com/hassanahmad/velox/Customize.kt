@@ -84,9 +84,8 @@ fun Customize(padding: PaddingValues, back: () -> Unit) {
     val words = query.trim().lowercase().split(" ").filter { it.isNotEmpty() }
     Column(Modifier.fillMaxSize().background(c.bg).imePadding().verticalScroll(rememberScrollState()).padding(padding)) {
         RoundButton(Glyphs.back, "Back", onClick = back)
-        Column(Modifier.padding(start = 6.dp, top = 12.dp)) {
-            T("Customize", 44, weight = FontWeight.SemiBold, lines = 1)
-            T("Every part of Velox, your way", 17, c.text2, modifier = Modifier.padding(top = 2.dp))
+        Column(Modifier.padding(start = 4.dp, top = 12.dp)) {
+            T("Customize", 40, weight = FontWeight.SemiBold, lines = 1)
         }
         Gap(18)
         val focus = LocalFocusManager.current
@@ -101,11 +100,11 @@ fun Customize(padding: PaddingValues, back: () -> Unit) {
             if (query.isNotEmpty()) Box(Modifier.press("Clear") { query = "" }.size(36.dp).semantics { contentDescription = "Clear search" }, Alignment.Center) { Ico(Glyphs.close, 18.dp, c.text2) }
         }
         var any = false
-        sections.forEachIndexed { i, (name, options) ->
+        for ((name, options) in sections) {
             val hits = options.filter { o -> words.all { it in o.words || it in name.lowercase() } }
             if (hits.isNotEmpty()) {
                 any = true
-                Section(name, "0${i + 1}")
+                Section(name)
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { hits.forEach { it.draw() } }
             }
         }
@@ -116,7 +115,7 @@ fun Customize(padding: PaddingValues, back: () -> Unit) {
 @Composable
 private fun CardTitle(text: String, end: String = "") = Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 12.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
     Bold(text, 19)
-    if (end.isNotEmpty()) T(end, 14, V.c.text2, family = FontFamily.Monospace)
+    if (end.isNotEmpty()) T(end, 16, V.c.text2)
 }
 
 @Composable
@@ -170,10 +169,7 @@ private fun AccentCard() = Card {
         Canvas(Modifier.size(280.dp, 264.dp).align(Alignment.TopCenter).padding(top = 18.dp)) {
             dial(DialLook(if (prefs.dial == "minimal") "classic" else prefs.dial, 9, emptyList(), null, false), c, .62f, 1f, 1f)
         }
-        Row(Modifier.padding(top = 52.dp).clip(CircleShape).background(c.accent).padding(horizontal = 20.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-            Ico(Glyphs.gauge, 18.dp, c.onAccent, width = 2.2f)
-            Bold("88 ${unit.label}", 17, c.onAccent, Modifier.padding(start = 9.dp))
-        }
+        Num("88", 64, unit.label, modifier = Modifier.padding(top = 56.dp))
     }
     CardTitle("Accent", if (prefs.accent == "custom") "Custom" else ACCENTS.first { it.key == prefs.accent }.name)
     FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
@@ -319,7 +315,7 @@ private fun ShowCard() = Card {
     val prefs = V.prefs
     SwitchLine("Trip stats", "Distance, average, top speed, altitude", prefs.stats) { prefs.stats = it }
     Rule()
-    SwitchLine("Compass", "Where you are heading", prefs.compass) { prefs.compass = it }
+    SwitchLine("Compass", "Direction under the dial", prefs.compass) { prefs.compass = it }
     Rule()
     SwitchLine("Last trip", "On the drive screen", prefs.lastTrip) { prefs.lastTrip = it }
 }

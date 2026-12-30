@@ -2,16 +2,15 @@ package com.hassanahmad.velox
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -46,10 +45,12 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -64,32 +65,30 @@ private fun dated(t: Long, pattern: String) = SimpleDateFormat(android.text.form
 private fun hour(t: Long) = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(t))
 
 @Composable
-fun TripRow(meta: TripMeta, sub: String, card: Boolean, open: () -> Unit) {
+fun TripRow(meta: TripMeta, sub: String, open: () -> Unit) {
     val c = V.c
     val unit = V.prefs.unit
-    var box = Modifier.press("Open trip", onClick = open).fillMaxWidth()
-    if (card) box = box.clip(V.card).background(c.card).border(1.dp, c.line, V.card).padding(horizontal = 18.dp)
-    Row(box.defaultMinSize(minHeight = if (card) 84.dp else 74.dp).padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+    BoxWithConstraints { val roomy = maxWidth >= 260.dp; Row(Modifier.press("Open trip", onClick = open).fillMaxWidth().padding(horizontal = 4.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
         val dots = remember(meta.mini) { meta.mini.split(" ").mapNotNull { p -> p.split(",").mapNotNull { it.toFloatOrNull() }.takeIf { it.size == 2 } } }
-        Canvas(Modifier.size(48.dp)) {
+        if (roomy) Canvas(Modifier.padding(end = 15.dp).size(48.dp)) {
             if (dots.isEmpty()) return@Canvas
             val k = size.width / 100
             val path = Path().apply { dots.forEachIndexed { i, (x, y) -> if (i == 0) moveTo(x * k, y * k) else lineTo(x * k, y * k) } }
             drawPath(path, c.text, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
             drawCircle(c.accent, 3.6.dp.toPx(), Offset(dots.last()[0] * k, dots.last()[1] * k))
         }
-        Column(Modifier.weight(1f).padding(horizontal = 15.dp)) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Bold(meta.name, 19, lines = 1)
             T(sub, 15, c.text2, modifier = Modifier.padding(top = 2.dp), lines = 1)
         }
         Num(unit.distance(meta.dist), 31, unit.dist)
-    }
+    } }
 }
 
 @Composable
-fun Heading(title: String, sub: String, modifier: Modifier = Modifier) = Column(modifier.padding(start = 6.dp, top = 6.dp)) {
-    Num(title, 50)
-    T(sub, 17, V.c.text2, modifier = Modifier.padding(top = 2.dp))
+fun Heading(title: String, sub: String = "", modifier: Modifier = Modifier) = Column(modifier.padding(start = 4.dp, top = 6.dp)) {
+    T(title, 40, weight = FontWeight.SemiBold, lines = 1)
+    if (sub.isNotEmpty()) T(sub, 17, V.c.text2, modifier = Modifier.padding(top = 2.dp))
 }
 
 @Composable
@@ -98,12 +97,7 @@ fun Trips(padding: PaddingValues, open: (TripMeta) -> Unit) {
     val unit = V.prefs.unit
     if (trips != null && trips.isEmpty()) {
         Column(Modifier.fillMaxSize().padding(padding)) {
-            Heading("Trips", "Every drive, on this phone only")
-            Column(Modifier.fillMaxWidth().weight(1f), Arrangement.Center, Alignment.CenterHorizontally) {
-                Ico(Glyphs.route, 40.dp, V.c.accent)
-                Bold("No trips yet", 24, modifier = Modifier.padding(top = 18.dp, bottom = 6.dp))
-                T("Tap Start and drive. Your route is saved when you stop.", 17, V.c.text2, align = TextAlign.Center)
-            }
+            Heading("Trips", "No trips yet. Start one from Drive and it is saved here when you stop.")
         }
         return
     }
@@ -115,9 +109,8 @@ fun Trips(padding: PaddingValues, open: (TripMeta) -> Unit) {
         }
         for ((month, list) in months) {
             item(month) { Section(month) }
-            // One card per trip, so a long list stays quick
             items(list, { it.id }) { t ->
-                Column { TripRow(t, "${dated(t.start, "EEEd")}, ${hour(t.start)} · ${duration(t.moving)}", true) { open(t) }; Gap(8) }
+                Column { Rule(); TripRow(t, "${SimpleDateFormat("EEE d", Locale.getDefault()).format(Date(t.start))}, ${hour(t.start)} · ${duration(t.moving)}") { open(t) } }
             }
         }
     }
@@ -138,12 +131,12 @@ fun TripPage(meta: TripMeta, padding: PaddingValues, export: (TripMeta, List<Pt>
         val focus = LocalFocusManager.current
         var name by remember { mutableStateOf(meta.name) }
         var focused by remember { mutableStateOf(false) }
-        BasicTextField(name, { name = it.take(60) }, Modifier.fillMaxWidth().padding(start = 6.dp, top = 14.dp).semantics { contentDescription = "Trip name. Tap to rename" }.onFocusChanged {
+        BasicTextField(name, { name = it.take(60) }, Modifier.fillMaxWidth().padding(start = 4.dp, top = 14.dp).semantics { contentDescription = "Trip name. Tap to rename" }.onFocusChanged {
             if (focused && !it.isFocused) { name = name.trim().ifEmpty { tripName(meta.start) }; engine.rename(meta, name) }
             focused = it.isFocused
-        }, singleLine = true, textStyle = numberStyle(42.sp).copy(color = c.text), cursorBrush = SolidColor(c.accent),
+        }, singleLine = true, textStyle = TextStyle(fontFamily = if (V.prefs.font == "system") FontFamily.Default else BARLOW, fontSize = 36.sp, fontWeight = FontWeight.SemiBold, color = c.text), cursorBrush = SolidColor(c.accent),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions { focus.clearFocus() })
-        T("${dated(meta.start, "EEEdMMM")}, ${hour(meta.start)} to ${hour(meta.end)}", 17, c.text2, modifier = Modifier.padding(start = 6.dp, top = 2.dp))
+        T("${dated(meta.start, "EEEdMMM")}, ${hour(meta.start)} to ${hour(meta.end)}", 17, c.text2, modifier = Modifier.padding(start = 4.dp, top = 2.dp))
 
         Gap(18)
         Card(padding = 0.dp) {
@@ -156,14 +149,14 @@ fun TripPage(meta: TripMeta, padding: PaddingValues, export: (TripMeta, List<Pt>
         }
         Gap(12)
         val top = remember(route) { route.mapNotNull { it.alt }.maxOrNull() }
-        Card(padding = 0.dp) {
+        Column {
             Row { Stat("Distance", unit.distance(meta.dist), unit.dist, Modifier.weight(1f)); Stat("Average", unit.speed(averageSpeed(meta.dist, meta.moving)), unit.label, Modifier.weight(1f)) }
             Rule()
             Row { Stat("Top speed", unit.speed(meta.max), unit.label, Modifier.weight(1f)); Stat("Highest", top?.let { Math.round(it * unit.perM).toString() } ?: "—", unit.alt, Modifier.weight(1f)) }
             Rule()
             Row { Stat("Moving", clock(meta.moving), "", Modifier.weight(1f)); Stat("Total", clock(meta.total), "", Modifier.weight(1f)) }
         }
-        if (route.size >= 2) { Gap(12); Graph(route, meta) { at = it } }
+        if (route.size >= 2) { Rule(); Graph(route, meta) { at = it } }
 
         var sure by remember { mutableStateOf(false) }
         LaunchedEffect(sure) { if (sure) { delay(3000); sure = false } }
@@ -204,7 +197,7 @@ private fun Route(all: List<Pt>, max: Double, at: Pt?) {
             val y = size.height - 12 * k
             val x = 20 * k
             drawPath(Path().apply { moveTo(x, y - 4 * k); lineTo(x, y); lineTo(x + w.toFloat() * k, y); lineTo(x + w.toFloat() * k, y - 4 * k) }, c.text2, style = Stroke(1.5f * k))
-            val text = measurer.measure(label, androidx.compose.ui.text.TextStyle(fontFamily = BARLOW, fontSize = (12 * k).toSp()))
+            val text = measurer.measure(label, TextStyle(fontFamily = BARLOW, fontSize = (12 * k).toSp()))
             drawText(text, c.text2, Offset(x, y - 6 * k - text.size.height))
         }
         if (at != null) { drawCircle(c.accent, 7 * k, place(at)); drawCircle(c.card, 7 * k, place(at), style = Stroke(2.5f * k)) }
@@ -223,7 +216,7 @@ private fun Graph(all: List<Pt>, meta: TripMeta, mark: (Pt?) -> Unit) {
     val end = max(all.last().t, 1.0)
     val top = max(meta.max, pts.maxOf { it.v }).coerceAtLeast(1.0)
     var at by remember(all) { mutableStateOf<Pt?>(null) }
-    Card {
+    Column(Modifier.padding(horizontal = 4.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 10.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Cap("Speed")
             val p = at
@@ -251,12 +244,12 @@ private fun Graph(all: List<Pt>, meta: TripMeta, mark: (Pt?) -> Unit) {
             fun y(p: Pt) = (h - p.v / top * (h - 6.dp.toPx())).toFloat()
             val curve = Path().apply { pts.forEachIndexed { i, p -> if (i == 0) moveTo(x(p), y(p)) else lineTo(x(p), y(p)) } }
             val area = Path().apply { addPath(curve); lineTo(size.width, h); lineTo(x(pts[0]), h); close() }
-            drawPath(area, Brush.verticalGradient(listOf(c.accent.copy(alpha = .28f), c.accent.copy(alpha = .02f))))
+            drawPath(area, c.accent.copy(alpha = .12f))
             drawLine(c.line, Offset(0f, h), Offset(size.width, h), 1.dp.toPx())
             drawPath(curve, c.accent, style = Stroke(1.8.dp.toPx(), join = StrokeJoin.Round))
             at?.let {
                 drawLine(c.text, Offset(x(it), 0f), Offset(x(it), h), 1.5.dp.toPx())
-                drawCircle(c.text, 5.dp.toPx(), Offset(x(it), y(it))); drawCircle(c.card, 5.dp.toPx(), Offset(x(it), y(it)), style = Stroke(2.dp.toPx()))
+                drawCircle(c.text, 5.dp.toPx(), Offset(x(it), y(it))); drawCircle(c.bg, 5.dp.toPx(), Offset(x(it), y(it)), style = Stroke(2.dp.toPx()))
             }
         }
         Gap(18)

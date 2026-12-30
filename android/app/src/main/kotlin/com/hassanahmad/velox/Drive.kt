@@ -172,14 +172,14 @@ private fun Notes() {
 }
 
 @Composable
-private fun Top(act: DriveActions, fade: Modifier) = Row(fade.fillMaxWidth().height(48.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+private fun Top(act: DriveActions, fade: Modifier) = BoxWithConstraints { val named = maxWidth >= 230.dp; Row(fade.fillMaxWidth().height(48.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
     val status = V.engine.status
     val c = V.c
     Row(Modifier.weight(1f).clearAndSetSemantics { contentDescription = "Velox" }, verticalAlignment = Alignment.CenterVertically) {
         Mark(24.dp)
-        BasicText("Velox", Modifier.padding(start = 9.dp, top = 3.dp), numberStyle(with(LocalDensity.current) { 27.dp.toSp() }).copy(letterSpacing = .06.em), color = { c.text }, maxLines = 1)
+        if (named) BasicText("Velox", Modifier.padding(start = 9.dp, top = 3.dp), numberStyle(with(LocalDensity.current) { 27.dp.toSp() }).copy(letterSpacing = .06.em), color = { c.text }, maxLines = 1)
     }
-    Row(Modifier.press(shrink = .94f, onClick = act.gps).clip(CircleShape).background(c.card).border(1.dp, c.line, CircleShape).height(44.dp).padding(start = 13.dp, end = 16.dp),
+    Row(Modifier.press("GPS details", shrink = .94f, onClick = act.gps).height(48.dp).padding(start = 14.dp),
         verticalAlignment = Alignment.CenterVertically) {
         val tint = when (status.gps) { Gps.WEAK -> c.warn; Gps.ERROR -> c.bad; Gps.OFF -> c.text2; else -> c.text }
         Box(contentAlignment = Alignment.Center) {
@@ -190,9 +190,9 @@ private fun Top(act: DriveActions, fade: Modifier) = Row(fade.fillMaxWidth().hei
                 Canvas(Modifier.size(5.dp)) { drawCircle(tint, size.minDimension / 2 * mix(.4f, 1f, seek), alpha = seek) }
             } else if (status.gps == Gps.LOCK || status.gps == Gps.WEAK) Canvas(Modifier.size(5.dp)) { drawCircle(tint) }
         }
-        Bold(status.text.uppercase(), 14, if (status.gps == Gps.OFF) c.text2 else c.text, Modifier.padding(start = 8.dp), 1)
+        Bold(status.text, 16, if (status.gps == Gps.OFF) c.text2 else c.text, Modifier.padding(start = 8.dp), 1)
     }
-}
+} }
 
 @Composable
 private fun Stage(motion: DialMotion, over: Boolean, act: DriveActions, modifier: Modifier, fade: Modifier) {
@@ -219,10 +219,10 @@ private fun Stage(motion: DialMotion, over: Boolean, act: DriveActions, modifier
         val width = min(min(maxWidth, maxHeight * DIAL_RATIO), 460.dp)
         val k = width / 360f
         fun textOf(units: Float) = with(density) { (k * units).toSp() }
-        val labels = remember(marks, width, density) { marks.map { measurer.measure(it.toString(), numberStyle(textOf(19f), false)) } }
-        val sparse = remember(marks, width, density) { marks.mapIndexed { i, m -> measurer.measure(if (i % 2 == 0) m.toString() else "", numberStyle(textOf(19f), false)) } }
+        val labels = remember(marks, width, density) { marks.map { measurer.measure(it.toString(), numberStyle(textOf(19f))) } }
+        val sparse = remember(marks, width, density) { marks.mapIndexed { i, m -> measurer.measure(if (i % 2 == 0) m.toString() else "", numberStyle(textOf(19f))) } }
         val limit = if (prefs.limit > 0) dialFraction(prefs.limit * unit.perMs, marks).toFloat() else null
-        val look = DialLook(prefs.dial, marks.size, if (prefs.dial == "arc") sparse else labels, limit, over)
+        val look = DialLook(prefs.dial, marks.size, if (prefs.dial == "arc") sparse else labels, limit, over, if (marks[1] == 20 || marks[1] == 2) 4 else 5)
         val show = { part(motion.open, .5f, 1f) }
         Box(Modifier.size(width, width / DIAL_RATIO)
             .pointerInput(Unit) {
@@ -240,7 +240,7 @@ private fun Stage(motion: DialMotion, over: Boolean, act: DriveActions, modifier
             if (!tracking) {
                 val gone = Modifier.graphicsLayer { alpha = (1 - part(motion.open, 0f, .25f)) * (1 - (1 - part(motion.intro, .4f, 1f)).pow(3)) }
                 if (prefs.start == "ring") Box(gone.then(centre).size(k * 160f).press("Start tracking", shrink = .94f, onClick = act.start).clip(CircleShape), Alignment.Center) {
-                    BasicText("Start", style = numberStyle(textOf(43f), false).copy(letterSpacing = .08.em), color = { c.text })
+                    BasicText("Start", style = TextStyle(fontFamily = BARLOW, fontWeight = FontWeight.SemiBold, fontSize = textOf(38f)), color = { c.text })
                 } else Mark(k * 74f, gone.then(centre))
             }
             val live = Modifier.graphicsLayer { alpha = part(motion.open, .55f, 1f) }
@@ -251,7 +251,7 @@ private fun Stage(motion: DialMotion, over: Boolean, act: DriveActions, modifier
                         BasicText(number.toString(), Modifier.semantics { contentDescription = "Speed $number ${unit.label}" }, numberStyle(textOf(if (big) 210f else 130f)).copy(letterSpacing = 0.em, lineHeight = .86.em), color = { if (over) c.bad else c.text }, maxLines = 1, softWrap = false)
                     }
                     Box(Modifier.offset(y = k * if (big) -26f else 0f).press("Change units") { prefs.setUnit(SpeedUnit.entries[(unit.ordinal + 1) % 3]); haptics.select() }.defaultMinSize(minHeight = 40.dp).padding(horizontal = 16.dp), Alignment.TopCenter) {
-                        BasicText(unit.label.uppercase(), style = TextStyle(fontFamily = BARLOW, fontWeight = FontWeight.SemiBold, fontSize = textOf(17f), letterSpacing = .1.em), color = { c.text2 })
+                        BasicText(unit.label, style = TextStyle(fontFamily = BARLOW, fontWeight = FontWeight.SemiBold, fontSize = textOf(19f)), color = { c.text2 })
                     }
                 }
                 val heading = engine.live.heading
@@ -260,8 +260,8 @@ private fun Stage(motion: DialMotion, over: Boolean, act: DriveActions, modifier
                     Ico(Glyphs.arrow, 18.dp, c.accent, Modifier.graphicsLayer { rotationZ = turn })
                     Bold(cardinal(heading), 17, c.text2, Modifier.padding(start = 7.dp))
                 }
-                if (tracking) Box(live.align(Alignment.BottomEnd).press("HUD mode", shrink = .92f, onClick = act.hud).size(48.dp).clip(CircleShape).background(c.card).border(1.dp, c.line, CircleShape).semantics { contentDescription = "HUD mode" }, Alignment.Center) {
-                    BasicText("HUD", style = TextStyle(fontFamily = BARLOW, fontWeight = FontWeight.SemiBold, fontSize = with(density) { 13.dp.toSp() }, letterSpacing = .05.em), color = { c.text })
+                if (tracking) Box(live.align(Alignment.BottomEnd).press("HUD mode", shrink = .92f, onClick = act.hud).size(52.dp, 44.dp).clip(V.inner).background(c.raised).semantics { contentDescription = "HUD mode" }, Alignment.Center) {
+                    BasicText("HUD", style = TextStyle(fontFamily = BARLOW, fontWeight = FontWeight.SemiBold, fontSize = with(density) { 15.dp.toSp() }), color = { c.text })
                 }
             }
         }
@@ -284,7 +284,7 @@ private fun Dock(motion: DialMotion, roomy: Boolean, act: DriveActions, fade: Mo
                 StopButton()
             } else {
                 val last = engine.trips?.firstOrNull()
-                if (prefs.lastTrip && last != null && (roomy || prefs.start == "ring")) TripRow(last, "Last trip · " + duration(last.moving), true) { act.trip(last) }
+                if (prefs.lastTrip && last != null && (roomy || prefs.start == "ring")) TripRow(last, "Last trip · " + duration(last.moving)) { act.trip(last) }
                 if (prefs.start != "ring") {
                     Gap(10)
                     if (prefs.start == "slide") SlideStart(act.start) else PillStart(act.start)
@@ -341,15 +341,15 @@ private fun Stats() {
     val unit = prefs.unit
     val time by tripTime()
     val alt = engine.last?.fix?.alt
-    Card(padding = 0.dp) {
-        Row { Stat("Distance", unit.distance(live.dist), unit.dist, Modifier.weight(1f)); Edge(); Stat("Average", unit.speed(averageSpeed(live.dist, time)), "", Modifier.weight(1f)) }
+    Column {
         Rule()
-        Row { Stat("Top speed", unit.speed(live.max), "", Modifier.weight(1f)); Edge(); Stat("Altitude", alt?.let { Math.round(it * unit.perM).toString() } ?: "—", unit.alt, Modifier.weight(1f)) }
+        Row { Stat("Distance", unit.distance(live.dist), unit.dist, Modifier.weight(1f)); Stat("Average", unit.speed(averageSpeed(live.dist, time)), "", Modifier.weight(1f)) }
+        Rule()
+        Row { Stat("Top speed", unit.speed(live.max), "", Modifier.weight(1f)); Stat("Altitude", alt?.let { Math.round(it * unit.perM).toString() } ?: "—", unit.alt, Modifier.weight(1f)) }
     }
 }
-@Composable private fun Edge() = Box(Modifier.width(1.dp).height(76.dp).background(V.c.line))
 @Composable
-fun Stat(name: String, value: String, unit: String, modifier: Modifier = Modifier) = Column(modifier.padding(start = 20.dp, top = 11.dp, bottom = 9.dp, end = 6.dp)) {
+fun Stat(name: String, value: String, unit: String, modifier: Modifier = Modifier) = Column(modifier.padding(start = 4.dp, top = 11.dp, bottom = 9.dp, end = 6.dp)) {
     Cap(name)
     Num(value, 38, unit, modifier = Modifier.padding(top = 3.dp))
 }
@@ -377,7 +377,7 @@ private fun StopButton() {
     val paused = V.prefs.autoPause && engine.live.moving > 0 && engine.live.speed == 0.0
     fun stop() { haptics.stop(); engine.stop() }
     val ink = if (held) c.onAccent else c.text
-    Row(Modifier.fillMaxWidth().height(62.dp).clip(CircleShape).background(c.card).border(1.dp, c.line, CircleShape)
+    Row(Modifier.fillMaxWidth().height(62.dp).clip(V.inner).background(c.raised)
         .drawBehind { drawRect(c.accent, size = Size(size.width * hold, size.height)) }
         .semantics(mergeDescendants = true) { onClick("Stop the trip") { stop(); true } }
         .pointerInput(Unit) {
@@ -401,7 +401,7 @@ private fun StopButton() {
                     hold = 0f
                 }
             }
-        }.padding(horizontal = 24.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+        }.padding(horizontal = 20.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             val pulse = if (V.calm || paused) 1f else rememberInfiniteTransition().animateFloat(1f, .3f, infiniteRepeatable(tween(900), RepeatMode.Reverse)).value
             Canvas(Modifier.size(11.dp, 13.dp)) {
@@ -431,9 +431,9 @@ fun Hud(motion: DialMotion, exit: () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black).press("Controls", shrink = 1f) { bar = !bar }.semantics { contentDescription = "HUD speed $number" }, Alignment.Center) {
         val size = min(maxWidth * .58f, maxHeight * .76f)
         Column(Modifier.padding(bottom = if (bar) 64.dp else 0.dp).graphicsLayer { scaleY = if (prefs.mirror) -1f else 1f }, horizontalAlignment = Alignment.CenterHorizontally) {
-            BasicText(number.toString(), style = numberStyle(with(density) { size.toSp() }, false).copy(lineHeight = .84.em, lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)), overflow = TextOverflow.Visible, color = { if (over) Color(0xFFFF3049) else Color.White }, maxLines = 1, softWrap = false)
+            BasicText(number.toString(), style = numberStyle(with(density) { size.toSp() }).copy(lineHeight = .84.em, lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)), overflow = TextOverflow.Visible, color = { if (over) Color(0xFFFF3049) else Color.White }, maxLines = 1, softWrap = false)
             // It says so when the speed can't be trusted
-            T(if (engine.status.gps == Gps.LOCK) prefs.unit.label.uppercase() else engine.status.text.uppercase(), 26, Color(0xFFC9C8C3), FontWeight.SemiBold, spacing = .14.em)
+            T(if (engine.status.gps == Gps.LOCK) prefs.unit.label else engine.status.text, 28, Color(0xFFC9C8C3), FontWeight.SemiBold)
         }
         if (bar) Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color(0xE0000000)).padding(18.dp), Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
             T("Lay the phone flat under the windshield, screen up", 16, Color(0xFFA6A5A0), modifier = Modifier.weight(1f, false))
@@ -443,7 +443,7 @@ fun Hud(motion: DialMotion, exit: () -> Unit) {
     }
 }
 @Composable
-private fun HudButton(text: String, solid: Boolean, onClick: () -> Unit) = Box(Modifier.press(onClick = onClick).clip(CircleShape).background(if (solid) Color(0xFFF4F3F0) else Color(0xFF2A2A29)).padding(PaddingValues(20.dp, 12.dp))) {
+private fun HudButton(text: String, solid: Boolean, onClick: () -> Unit) = Box(Modifier.press(onClick = onClick).clip(V.inner).background(if (solid) Color(0xFFF4F3F0) else Color(0xFF2A2A29)).padding(PaddingValues(20.dp, 12.dp))) {
     Bold(text, 16, if (solid) Palette.INK else Color(0xFFF4F3F0), lines = 1)
 }
 

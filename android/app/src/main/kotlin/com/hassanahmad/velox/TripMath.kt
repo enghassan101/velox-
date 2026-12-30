@@ -14,15 +14,15 @@ import kotlin.math.sqrt
 
 /* Speeds are in m/s, distances in km and times in ms unless a name says otherwise. */
 
-/** Dial marks sit at equal spacing, so everyday speeds get most of the dial. */
+/** Dial marks go up in even steps, as on a car. */
 enum class SpeedUnit(
     val key: String, val label: String, val perMs: Double,
     val full: List<Int>, val city: List<Int>, val bike: List<Int>,
     val dist: String, val perKm: Double, val alt: String, val perM: Double, val step: Int, val first: Int,
 ) {
-    KMH("kmh", "km/h", 3.6, listOf(0, 10, 20, 40, 60, 80, 120, 160, 240), listOf(0, 10, 20, 30, 40, 60, 80, 100, 120), listOf(0, 5, 10, 15, 20, 30, 40, 50, 60), "km", 1.0, "m", 1.0, 10, 60),
-    MPH("mph", "mph", 2.23694, listOf(0, 5, 10, 20, 30, 50, 70, 100, 150), listOf(0, 5, 10, 20, 30, 40, 50, 65, 80), listOf(0, 5, 10, 15, 20, 25, 30, 35, 40), "mi", 0.621371, "ft", 3.28084, 5, 40),
-    MS("ms", "m/s", 1.0, listOf(0, 2, 5, 10, 15, 20, 30, 45, 70), listOf(0, 2, 5, 8, 12, 16, 20, 28, 35), listOf(0, 2, 4, 6, 8, 10, 12, 14, 16), "km", 1.0, "m", 1.0, 2, 16);
+    KMH("kmh", "km/h", 3.6, steps(240, 20), steps(120, 10), steps(60, 5), "km", 1.0, "m", 1.0, 10, 60),
+    MPH("mph", "mph", 2.23694, steps(160, 20), steps(80, 10), steps(40, 5), "mi", 0.621371, "ft", 3.28084, 5, 40),
+    MS("ms", "m/s", 1.0, steps(70, 10), steps(35, 5), steps(16, 2), "km", 1.0, "m", 1.0, 2, 16);
 
     fun marks(range: String) = when (range) { "city" -> city; "bike" -> bike; else -> full }
     fun speed(ms: Double) = (ms * perMs).roundToLong().toString()
@@ -30,15 +30,10 @@ enum class SpeedUnit(
     companion object { fun of(key: String) = entries.firstOrNull { it.key == key } ?: KMH }
 }
 
+private fun steps(top: Int, by: Int) = (0..top step by).toList()
+
 /** Where a value sits on the dial, 0 to 1. */
-fun dialFraction(v: Double, marks: List<Int>): Double {
-    val n = marks.size - 1
-    if (v <= 0) return 0.0
-    if (v >= marks[n]) return 1.0
-    var i = 0
-    while (v > marks[i + 1]) i++
-    return (i + (v - marks[i]) / (marks[i + 1] - marks[i])) / n
-}
+fun dialFraction(v: Double, marks: List<Int>) = (v / marks.last()).coerceIn(0.0, 1.0)
 
 class Fix(val t: Long, val lat: Double, val lon: Double, val acc: Double?, val speed: Double?, val alt: Double?, val bearing: Double?, val altAcc: Double? = null) {
     /** One line of the trip log. The same format as in Velox 4, so either version can recover a trip. */

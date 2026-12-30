@@ -48,7 +48,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
@@ -73,18 +72,15 @@ fun Settings(scroll: ScrollState, padding: PaddingValues, phone: Phone, customiz
     val haptics = V.haptics
     val c = V.c
     val unit = prefs.unit
-    Heading("Settings", "Driving, display and phone")
+    Heading("Settings")
 
     Gap(18)
     Row(Modifier.press("Customize", onClick = customize).fillMaxWidth().clip(V.card).background(c.card).border(1.dp, c.line, V.card).padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Bold("Customize", 22)
-            T("Theme, accent, dial and shape", 16, c.text2, modifier = Modifier.padding(top = 3.dp))
+            T("Theme, accent, dial and start button", 16, c.text2, modifier = Modifier.padding(top = 3.dp))
         }
-        Row(horizontalArrangement = Arrangement.spacedBy((-9).dp)) {
-            for (key in listOf("blue", "lime", prefs.accent).let { l -> if (prefs.accent in listOf("blue", "lime")) listOf("pink", "yellow", prefs.accent) else l })
-                Box(Modifier.size(26.dp).clip(CircleShape).background(c.card).padding(2.dp).clip(CircleShape).background(if (key == prefs.accent) c.accent else accentOf(prefs, key, c.dark)))
-        }
+        Box(Modifier.size(22.dp).clip(CircleShape).background(c.accent))
         Ico(Glyphs.next, 20.dp, c.text3, Modifier.padding(start = 10.dp))
     }
 
@@ -95,7 +91,7 @@ fun Settings(scroll: ScrollState, padding: PaddingValues, phone: Phone, customiz
             Choice(SpeedUnit.entries.map { it.key to it.label }, prefs.unitKey) { prefs.setUnit(SpeedUnit.of(it)); phone.pinChanged() }
         }
         Rule()
-        WideLine("Speed alert", "When you go over") {
+        WideLine("Speed alert", "Warns above this speed") {
             fun step(dir: Int) {
                 val old = (prefs.limit * unit.perMs / unit.step).roundToInt() * unit.step
                 val v = if (prefs.limit <= 0) (if (dir < 0) return else unit.first) else (old + dir * unit.step).coerceIn(0, unit.full.last())
@@ -110,7 +106,7 @@ fun Settings(scroll: ScrollState, padding: PaddingValues, phone: Phone, customiz
             }
         }
         Rule()
-        SwitchLine("Auto pause", "Time and average skip stops", prefs.autoPause) { prefs.autoPause = it }
+        SwitchLine("Auto pause", "Leaves stops out of time and average", prefs.autoPause) { prefs.autoPause = it }
     }
 
     Section("When you leave Velox")
@@ -143,7 +139,7 @@ fun Settings(scroll: ScrollState, padding: PaddingValues, phone: Phone, customiz
 
     Section("Phone")
     Card {
-        SwitchLine("Haptics", "Light taps you can feel", prefs.haptics) { prefs.haptics = it }
+        SwitchLine("Haptics", "Vibrate on taps and speed alerts", prefs.haptics) { prefs.haptics = it }
         Rule()
         SwitchLine("Keep screen on", "While tracking", prefs.wake) { prefs.wake = it }
         Rule()
@@ -158,7 +154,7 @@ fun Settings(scroll: ScrollState, padding: PaddingValues, phone: Phone, customiz
             sure = !sure
         }, if (sure) c.bad else c.text2)
     }
-    T("Velox 5.0 · Trips stay on this phone", 15, c.text3, align = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 20.dp))
+    T("Version 5.0. Trips are stored only on this phone.", 15, c.text3, modifier = Modifier.fillMaxWidth().padding(start = 4.dp, top = 20.dp))
 }
 
 @Composable
@@ -230,7 +226,7 @@ private fun Display() = Card {
     }
     T("Cards, buttons, icons and text grow or shrink together. Any value from 50% to 200%. Text size above still applies on top.", 15, c.text2, modifier = Modifier.padding(top = 12.dp, bottom = 18.dp))
     Rule()
-    SwitchLine("Reduce motion", "Calms animations across the app", prefs.calm) { prefs.calm = it }
+    SwitchLine("Reduce motion", "Calms background animations across the app", prefs.calm) { prefs.calm = it }
 }
 
 /* ── Sheets ── */
@@ -243,7 +239,7 @@ fun GpsSheet(phone: Phone, sky: Sky, permitted: () -> Boolean, start: () -> Unit
     LaunchedEffect(Unit) { while (true) { sky.watch(); delay(1000); now = System.currentTimeMillis() } }
     val seen = engine.last
     val f = seen?.fix
-    Num("GPS", 38)
+    T("GPS", 32, weight = FontWeight.SemiBold)
     val cells = buildList {
         add(Triple("Status", engine.status.text, ""))
         add(Triple("Accuracy", f?.acc?.let { "±" + Math.round(it) } ?: "—", if (f?.acc != null) "m" else ""))
@@ -289,12 +285,12 @@ fun GpsSheet(phone: Phone, sky: Sky, permitted: () -> Boolean, start: () -> Unit
 @Composable
 private fun Cell(name: String, value: String, unit: String, modifier: Modifier) = Column(modifier.padding(start = 16.dp, top = 10.dp, bottom = 7.dp, end = 6.dp)) {
     Cap(name)
-    Num(value, 25, unit, modifier = Modifier.padding(top = 2.dp))
+    Bold(if (unit.isEmpty()) value else "$value $unit", 20, modifier = Modifier.padding(top = 1.dp), lines = 1)
 }
 @Composable
 fun PillSheet(phone: Phone) {
     val c = V.c
-    Num("Smaller pill", 38)
+    T("Smaller pill", 32, weight = FontWeight.SemiBold)
     T("Android locks this permission for apps from outside the Play Store. Only you can unlock it.", 16, c.text2, modifier = Modifier.padding(top = 8.dp))
     listOf(
         "Open App info, tap ⋮ at the top right, then Allow restricted settings.",

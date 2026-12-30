@@ -36,7 +36,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -46,7 +45,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -68,7 +66,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextGeometricTransform
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
@@ -89,22 +86,17 @@ fun T(text: String, size: Int = 17, color: Color = V.c.text, weight: FontWeight 
 @Composable
 fun Bold(text: String, size: Int = 18, color: Color = V.c.text, modifier: Modifier = Modifier, lines: Int = Int.MAX_VALUE) =
     T(text, size, color, FontWeight.SemiBold, modifier, lines = lines)
-/** Figures: tall and leaning forward. */
-fun numberStyle(size: TextUnit, lean: Boolean = true) = TextStyle(fontFamily = BEBAS, fontSize = size, letterSpacing = .02.em,
-    textGeometricTransform = if (lean) TextGeometricTransform(skewX = -.16f) else null)
+/** Figures: tall, so they can be large on a narrow screen. */
+fun numberStyle(size: TextUnit) = TextStyle(fontFamily = BEBAS, fontSize = size, letterSpacing = .01.em)
 @Composable
 fun Num(text: String, size: Int, unit: String = "", color: Color = V.c.text, modifier: Modifier = Modifier) = Row(modifier) {
     BasicText(text, Modifier.alignByBaseline(), numberStyle(size.sp), color = { color }, maxLines = 1)
     if (unit.isNotEmpty()) Bold(unit, (size * .36f).roundToInt().coerceAtLeast(13), V.c.text3, Modifier.alignByBaseline().padding(start = 6.dp), 1)
 }
 @Composable
-fun Cap(text: String, modifier: Modifier = Modifier) = T(text.uppercase(), 13, V.c.text3, FontWeight.SemiBold, modifier, .1.em, lines = 1)
-/** A section heading, with a small number on the Customize page. */
+fun Cap(text: String, modifier: Modifier = Modifier) = T(text, 15, V.c.text2, modifier = modifier, lines = 1)
 @Composable
-fun Section(text: String, number: String = "") = Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 28.dp, bottom = 10.dp)) {
-    Cap(text, Modifier.weight(1f).semantics { heading() })
-    if (number.isNotEmpty()) T(number, 13, V.c.text3, family = FontFamily.Monospace)
-}
+fun Section(text: String) = Bold(text, 17, V.c.text2, Modifier.fillMaxWidth().padding(start = 4.dp, top = 30.dp, bottom = 10.dp).semantics { heading() }, 1)
 
 /* ── Icons: Lucide (lucide.dev), ISC License ── */
 class Glyph(val line: String, val solid: String = "")
@@ -116,7 +108,7 @@ object Glyphs {
     val back = Glyph("m15 18-6-6 6-6")
     val next = Glyph("m9 18 6-6-6-6")
     val choose = Glyph("m7 15 5 5 5-5M7 9l5-5 5 5")
-    val search = Glyph(circle(11, 11, 8) + "m21 21-4.3-4.3")
+    val search = Glyph(circle(11, 11, 8) + "M21 21l-4.3-4.3")
     val close = Glyph("M18 6 6 18M6 6l12 12")
     val phone = Glyph(circle(12, 12, 9), "M12 3a9 9 0 0 1 0 18z")
     val sun = Glyph(circle(12, 12, 4) + "M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41")
@@ -163,7 +155,7 @@ fun Modifier.press(label: String? = null, enabled: Boolean = true, shrink: Float
 }
 @Composable
 fun Button(text: String, modifier: Modifier = Modifier, solid: Boolean = false, color: Color = V.c.text, enabled: Boolean = true, onClick: () -> Unit) =
-    Box(modifier.press(enabled = enabled, onClick = onClick).clip(CircleShape).background(if (solid) V.c.text else V.c.raised).defaultMinSize(minHeight = 48.dp).padding(horizontal = 20.dp), Alignment.Center) {
+    Box(modifier.press(enabled = enabled, onClick = onClick).clip(V.inner).background(if (solid) V.c.text else V.c.raised).defaultMinSize(minHeight = 48.dp).padding(horizontal = 20.dp), Alignment.Center) {
         Bold(text, 16, if (solid) V.c.bg else color, lines = 1)
     }
 @Composable
@@ -216,13 +208,14 @@ fun SwitchLine(title: String, sub: String = "", on: Boolean, onChange: (Boolean)
 @Composable
 fun Choice(options: List<Pair<String, String>>, value: String, modifier: Modifier = Modifier, glyphs: List<Glyph>? = null, onPick: (String) -> Unit) {
     val haptics = V.haptics
-    Row(modifier.fillMaxWidth().clip(CircleShape).background(V.c.raised).padding(4.dp)) {
+    val item = RoundedCornerShape((V.corner * .72f - 4.dp).coerceAtLeast(0.dp))
+    Row(modifier.fillMaxWidth().clip(V.inner).background(V.c.raised).padding(4.dp)) {
         options.forEachIndexed { i, (key, name) ->
             val on = key == value
             val fill by animateColorAsState(if (on) V.c.text else V.c.text.copy(alpha = 0f), soft())
             val ink = if (on) V.c.bg else V.c.text2
-            Row(Modifier.weight(1f).clip(CircleShape).background(fill).selectable(on, remember { MutableInteractionSource() }, null, role = Role.RadioButton) { if (!on) { haptics.select(); onPick(key) } }
-                .defaultMinSize(minHeight = 44.dp).padding(horizontal = 6.dp), Arrangement.Center, Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).clip(item).background(fill).selectable(on, remember { MutableInteractionSource() }, null, role = Role.RadioButton) { if (!on) { haptics.select(); onPick(key) } }
+                .defaultMinSize(minHeight = 44.dp).padding(horizontal = 2.dp), Arrangement.Center, Alignment.CenterVertically) {
                 if (glyphs != null) { Ico(glyphs[i], 17.dp, ink); Spacer(Modifier.width(7.dp)) }
                 Bold(name, 16, ink, lines = 1)
             }

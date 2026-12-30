@@ -1,4 +1,5 @@
 """Exercise the APK on a booted Android emulator: python3 tests/android.py drive|upgrade|looks"""
+import math
 import os
 import re
 import subprocess
@@ -58,11 +59,11 @@ def swipe(x1, y1, x2, y2, ms):
     adb("shell", "input", "swipe", *map(str, (x1, y1, x2, y2, ms)))
 
 
-def scroll_to(label, exact=True):
+def scroll_to(label, exact=True, low=700):
     """Scrolls a page down until the label stands clear of the edges."""
     for step in range(30):
         for value, (_, top, _, bottom) in nodes():
-            if label.lower() in ([v.lower() for v in value.split(" | ")] if exact else value.lower()) and 60 < top and bottom < 700:
+            if label.lower() in ([v.lower() for v in value.split(" | ")] if exact else value.lower()) and 60 < top and bottom < low:
                 return
         # Down the page first, then back up
         swipe(20, *((620, 20, 380) if step < 14 else (300, 20, 640)), 500)
@@ -98,10 +99,14 @@ def night(on):
     adb("shell", "cmd", "uimode", "night", "yes" if on else "no")
 
 
+winding = False
+
+
 def drive(first, last):
-    """One fix every 19 m or so, heading east."""
+    """One fix every 19 m or so, heading east: straight at one speed, or winding for the pictures."""
     for step in range(first, last + 1):
-        adb("emu", "geo", "fix", f"{74.01 + step * 0.0002:.4f}", "31.5", "130", "12", "30")
+        lat, knots = (31.5 + .0004 * math.sin(step * .55), 34 + 14 * math.sin(step * .8)) if winding else (31.5, 30)
+        adb("emu", "geo", "fix", f"{74.01 + step * 0.0002:.4f}", f"{lat:.6f}", "130", "12", f"{knots:.0f}")
         time.sleep(1.2)
 
 
@@ -145,7 +150,22 @@ def bar_hidden():
     return all(max(raw[16 + (y * width + x) * 4:][:3]) < 120 for y in (9, 12, 15) for x in range(300, 400))
 
 
+def web(label):
+    """The old app is a web page, and uiautomator sometimes sees nothing of it until it is opened again."""
+    for _ in range(4):
+        try:
+            return wait_for(label, seconds=15)
+        except AssertionError:
+            key("HOME")
+            time.sleep(1)
+            launch()
+            time.sleep(2)
+    return wait_for(label)
+
+
 def record(first, last, start="Start"):
+    if start != "Start":
+        web(start)
     tap(start, True)
     wait_for("Hold to stop")
     for _ in range(3):
@@ -295,7 +315,7 @@ def suite_drive():
 
     # Deleting takes two taps
     tap("X9")
-    scroll_to("Delete")
+    scroll_to("Delete", low=815)
     tap("Delete", True)
     tap("Tap again to delete")
     wait_for("1 trip ·")
@@ -330,6 +350,7 @@ def suite_upgrade():
     before = miles()
     # The app can be closed while a trip still records
     back()
+    web("Start tracking")
     tap("Start tracking")
     wait_for("Hold to stop")
     drive(20, 27)
@@ -357,7 +378,7 @@ def suite_upgrade():
 
     # Deleted trips stay deleted: the old copy is only read once
     tap("Q7")
-    scroll_to("Delete")
+    scroll_to("Delete", low=815)
     tap("Delete", True)
     tap("Tap again to delete")
     wait_for("2 trips")
@@ -369,13 +390,15 @@ def suite_upgrade():
 
 def suite_looks():
     """A picture of every page and style."""
+    global winding
+    winding = True
     install(APK)
     night(True)
     launch()
     wait_for("Settings")
     time.sleep(3)
     assert bar_hidden(), "The status bar shows after launch"
-    record(0, 8)
+    record(0, 17)
     shot("dial-classic")
     assert bar_hidden(), "The status bar shows while driving"
     tap("Speed ")
@@ -384,7 +407,17 @@ def suite_looks():
     tap("Speed ")
     hold_to_stop()
     wait_for("Total")
+    time.sleep(1)
+    shot("trip-dark")
+    swipe(206, 700, 206, 100, 900)
+    time.sleep(1)
+    shot("trip-dark-2")
     back()
+    time.sleep(1)
+    shot("idle-last-trip")
+    tap("Trips", True)
+    time.sleep(1)
+    shot("trips-dark")
 
     tap("Settings")
     time.sleep(1)
@@ -517,7 +550,7 @@ def suite_looks():
     # Icon on the home screen
     key("HOME")
     time.sleep(2)
-    swipe(206, 700, 206, 200, 200)
+    key("ALL_APPS")
     time.sleep(3)
     shot("app-list")
 

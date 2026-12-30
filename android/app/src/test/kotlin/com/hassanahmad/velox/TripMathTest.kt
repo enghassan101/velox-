@@ -37,7 +37,7 @@ class TripMathTest {
     }
 
     @Test fun helpers() {
-        assertEquals(0.5, dialFraction(60.0, SpeedUnit.KMH.full), 1e-9)
+        assertEquals(0.25, dialFraction(60.0, SpeedUnit.KMH.full), 1e-9)
         assertEquals(1.0, dialFraction(500.0, SpeedUnit.KMH.full), 1e-9)
         assertEquals("1:01:05", clock(3665000.0))
         assertEquals("00:59", clock(59999.0))

@@ -52,7 +52,7 @@ class DialMotion {
     var needle by mutableFloatStateOf(0f) // in the shown unit
 }
 
-class DialLook(val style: String, val marks: Int, val labels: List<TextLayoutResult>, val limit: Float?, val over: Boolean)
+class DialLook(val style: String, val marks: Int, val labels: List<TextLayoutResult>, val limit: Float?, val over: Boolean, val minor: Int = 5)
 
 private fun polar(deg: Float, r: Float, k: Float): Offset {
     val a = Math.toRadians(deg - 90.0)
@@ -81,7 +81,7 @@ fun DrawScope.dial(look: DialLook, c: Palette, f: Float, open: Float, show: Floa
     val live = if (look.over) c.bad else c.accent
     val minimal = look.style == "minimal"
     // The Start ring opens up into the track
-    val width = when (look.style) { "arc" -> 20f; "ticks" -> 2f; else -> 6f }
+    val width = when (look.style) { "arc" -> 20f; "ticks" -> 2f; else -> 5f }
     val radius = when (look.style) { "arc" -> 150f; "ticks" -> 132f; else -> R }
     val gap = 90 * e
     val ring = lerp(c.accent, if (look.style == "ticks") c.line else c.track, part(e, .1f, .8f))
@@ -102,20 +102,19 @@ fun DrawScope.dial(look: DialLook, c: Palette, f: Float, open: Float, show: Floa
             }
         }
         "arc" -> {
-            trail(live, .35f, f, 150f, 20f, k, show)
+            trail(live, 1f, f, 150f, 20f, k, show)
             drawCircle(c.bg.copy(alpha = show), 4.6f * k, polar(hand, 150f, k))
         }
         else -> {
-            trail(if (look.over) c.bad else c.text, .12f, f, R, 6f, k, show)
-            for (i in 0..40) {
-                val major = i % 5 == 0
-                val on = f > .001f && i / 40f <= f + .001f
+            trail(if (look.over) c.bad else c.text, 1f, f, R, 5f, k, show)
+            val n = (look.marks - 1) * look.minor
+            for (i in 0..n) {
+                val major = i % look.minor == 0
+                val on = f > .001f && i / n.toFloat() <= f + .001f
                 val color = if (major) (if (on) c.text else c.text2) else c.text3
-                ray(color.copy(alpha = show * if (major) 1f else if (on) .9f else .45f), FROM + i / 40f * SWEEP, if (major) 135f else 141f, 147f, if (major) 2f else 1.2f, k)
+                ray(color.copy(alpha = show * if (major) 1f else if (on) .9f else .45f), FROM + i / n.toFloat() * SWEEP, if (major) 135f else 141f, 147f, if (major) 2f else 1.2f, k)
             }
-            // A soft edge of light under the hand, then the hand
-            ray(live.copy(alpha = .22f * show), hand, 128f, 166f, 11f, k, StrokeCap.Round)
-            ray(live.copy(alpha = show), hand, 128f, 166f, 4.6f, k, StrokeCap.Round)
+            ray(live.copy(alpha = show), hand, 126f, 166f, 5f, k)
         }
     }
     look.limit?.let { ray(c.bad.copy(alpha = show), FROM + it * SWEEP, 132f, 168f, 3f, k) }

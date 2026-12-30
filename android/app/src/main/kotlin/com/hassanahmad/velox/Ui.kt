@@ -2,13 +2,9 @@ package com.hassanahmad.velox
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -42,6 +38,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -50,7 +47,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -61,20 +57,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlin.math.max
@@ -150,8 +146,8 @@ fun VeloxApp(ui: Ui, activity: MainActivity, sky: Sky) {
 
     BoxWithConstraints(Modifier.fillMaxSize().background(c.bg)) {
         val wide = maxWidth > maxHeight && maxHeight < 600.dp
-        val rail = if (wide) 78.dp else 0.dp
-        val foot = bottom + if (wide) 12.dp else 82.dp
+        val rail = if (wide) RAIL else 0.dp
+        val foot = bottom + if (wide) 12.dp else BAR + 6.dp
         val side = max(0f, (maxWidth.value - 560f) / 2).dp // pages stay readable on tablets
         val page = PaddingValues(left + side, top, right + side + rail, foot + 16.dp)
         val detail = PaddingValues(left + side, top, right + side, bottom + 28.dp)
@@ -167,7 +163,7 @@ fun VeloxApp(ui: Ui, activity: MainActivity, sky: Sky) {
         }
         val covered = ui.trip != null || ui.customize || ui.sheet.isNotEmpty() || ui.hud
         val fade = ui.motion
-        Nav(ui.tab, wide, maxWidth >= 320.dp && !wide, bar || ui.tab == "drive", if (wide) Modifier.align(Alignment.CenterEnd).padding(end = right - 10.dp) else Modifier.align(Alignment.BottomCenter).padding(bottom = bottom + 10.dp), { part(fade.intro, .4f, 1f) }, !covered) {
+        Nav(ui.tab, wide, bar || ui.tab == "drive", if (wide) right - 20.dp else bottom, Modifier.align(if (wide) Alignment.CenterEnd else Alignment.BottomCenter), { part(fade.intro, .4f, 1f) }, !covered) {
             if (it != ui.tab) { haptics.select(); ui.tab = it }
         }
         Side(ui.customize) { Customize(detail) { ui.back() } }
@@ -198,7 +194,7 @@ private fun Side(on: Boolean, content: @Composable () -> Unit) =
     AnimatedVisibility(on, enter = slideInHorizontally(soft(420)) { it }, exit = slideOutHorizontally(soft(360)) { it }) { content() }
 
 @Composable
-private fun BoxScope.Sheet(on: Boolean, bottom: androidx.compose.ui.unit.Dp, close: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+private fun BoxScope.Sheet(on: Boolean, bottom: Dp, close: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val c = V.c
     AnimatedVisibility(on, enter = fadeIn(soft()), exit = fadeOut(soft())) {
         Box(Modifier.fillMaxSize().background(if (c.dark) Color(0xB8000000) else Color(0x570C0C0B)).clickable(remember { MutableInteractionSource() }, null, onClick = close).clearAndSetSemantics {})
@@ -218,28 +214,24 @@ private fun BoxScope.Sheet(on: Boolean, bottom: androidx.compose.ui.unit.Dp, clo
 
 private val TABS = listOf(Triple("drive", "Drive", Glyphs.gauge), Triple("trips", "Trips", Glyphs.route), Triple("settings", "Settings", Glyphs.gear))
 
-/** The floating bar, or a rail on the right when the phone lies sideways. */
+/** The bar at the bottom, or on the right when the phone lies sideways. */
 @Composable
-private fun Nav(tab: String, wide: Boolean, names: Boolean, shown: Boolean, modifier: Modifier, intro: () -> Float, usable: Boolean, pick: (String) -> Unit) {
+private fun Nav(tab: String, wide: Boolean, shown: Boolean, inset: Dp, modifier: Modifier, intro: () -> Float, usable: Boolean, pick: (String) -> Unit) {
     val c = V.c
     val away by animateFloatAsState(if (shown) 0f else 1f, soft(320))
-    val density = LocalDensity.current
-    val items = @Composable {
-        for ((key, name, glyph) in TABS) {
-            val on = key == tab
-            Row(Modifier.clip(CircleShape).background(if (on) c.accent else Color.Transparent)
-                .selectable(on, remember { MutableInteractionSource() }, null, usable, Role.Tab) { pick(key) }
-                .semantics { contentDescription = name }
-                .height(50.dp).padding(horizontal = if (names) 20.dp else 14.dp), Arrangement.Center, Alignment.CenterVertically) {
-                Ico(glyph, 22.dp, if (on) c.onAccent else c.text2)
-                if (names) AnimatedVisibility(on, enter = expandHorizontally(soft()) + fadeIn(soft()), exit = shrinkHorizontally(soft()) + fadeOut(soft(120))) {
-                    Bold(name, 17, c.onAccent, Modifier.padding(start = 9.dp).clearAndSetSemantics {}, 1)
-                }
-            }
+    val item = @Composable { m: Modifier, key: String, name: String, glyph: Glyph ->
+        val on = key == tab
+        Column(m.selectable(on, remember { MutableInteractionSource() }, null, usable, Role.Tab) { pick(key) }.semantics { contentDescription = name }, Arrangement.Center, Alignment.CenterHorizontally) {
+            Ico(glyph, 23.dp, if (on) c.accent else c.text2)
+            Bold(name, 14, if (on) c.text else c.text2, Modifier.padding(top = 3.dp).clearAndSetSemantics {}, 1)
         }
     }
-    val frame = modifier
-        .offset { with(density) { val d = (away * 130.dp.toPx()).roundToInt(); if (wide) IntOffset(d, 0) else IntOffset(0, d) } }
-        .then(Modifier.fadeBy(intro)).shadow(14.dp, CircleShape).clip(CircleShape).background(c.card).border(1.dp, c.line, CircleShape).padding(5.dp)
-    if (wide) Column(frame, Arrangement.spacedBy(4.dp)) { items() } else Row(frame, Arrangement.spacedBy(4.dp)) { items() }
+    if (wide) Column(modifier.fadeBy(intro).padding(end = inset).width(RAIL).fillMaxHeight(), Arrangement.Center) {
+        for ((key, name, glyph) in TABS) item(Modifier.fillMaxWidth().height(72.dp), key, name, glyph)
+    } else Column(modifier.graphicsLayer { translationY = away * size.height; alpha = intro() }.fillMaxWidth().background(c.bg)) {
+        Rule()
+        Row(Modifier.padding(bottom = inset).fillMaxWidth().height(BAR)) { for ((key, name, glyph) in TABS) item(Modifier.weight(1f).fillMaxHeight(), key, name, glyph) }
+    }
 }
+private val BAR = 62.dp
+private val RAIL = 78.dp
