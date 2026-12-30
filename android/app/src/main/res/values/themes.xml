@@ -2,19 +2,16 @@
     <!-- Follows the phone, so the launch screen matches the app -->
     <style name="Velox" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/window</item>
-        <item name="android:windowFullscreen">true</item>
         <!-- A plain launch screen: the app draws its own opening -->
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/blank</item>
     </style>
     <!-- For people who chose Light or Dark in Velox itself -->
     <style name="Velox.Light" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">#FFFFFF</item>
-        <item name="android:windowFullscreen">true</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/blank</item>
     </style>
     <style name="Velox.Dark" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">#000000</item>
-        <item name="android:windowFullscreen">true</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/blank</item>
     </style>
     <color name="window">#FFFFFF</color>

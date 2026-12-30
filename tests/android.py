@@ -120,6 +120,15 @@ def shot(name):
         subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=out, timeout=40, check=True)
 
 
+def swipe_home():
+    """One swipe up from the bottom edge. True once Velox has left the front."""
+    swipe(206, 847, 206, 400, 120)
+    deadline = time.monotonic() + 15  # the home screen can be slow to load, but it gets one swipe only
+    while in_front() and time.monotonic() < deadline:
+        time.sleep(1)
+    return not in_front()
+
+
 def pixel(x, y):
     """Raw screencap: a 16 byte header, then RGBA."""
     raw = subprocess.run(["adb", "exec-out", "screencap"], capture_output=True, timeout=40, check=True).stdout
@@ -217,14 +226,19 @@ def suite_drive():
     assert recording(), adb("shell", "dumpsys", "activity", "services", package)
     shot("2-drive")
     assert in_front()
-    swipe(206, 847, 206, 400, 120)
-    deadline = time.monotonic() + 15  # the home screen can be slow to load, but it gets one swipe only
-    while in_front() and time.monotonic() < deadline:
-        time.sleep(1)
-    if in_front():
-        shot("stuck-after-swipe")
-        raise AssertionError("One swipe up does not leave the app")
-    time.sleep(2)
+    stuck = []
+    for n in range(8):
+        if n:
+            launch()
+            time.sleep(3)
+            assert in_front()
+        if not swipe_home():
+            stuck.append(n)
+            shot(f"stuck-after-swipe-{n}")
+            key("HOME")
+        time.sleep(2)
+    print("Swipes that did not leave the app:", stuck)
+    assert not stuck, f"One swipe up does not leave the app: {stuck} of 8"
     shot("3-status-bar-chip")
     print("\n".join(notification()))
     assert any("km/h" in line for line in notification()), "The notification does not show the speed"
@@ -402,16 +416,20 @@ def suite_looks():
     launch()
     wait_for("Settings")
     # Cold starts race with Android's own launch screen, so look more than once
-    shown = []
+    shown, stuck = [], []
     for n in range(8):
         time.sleep(3)
         if not bar_hidden():
             shown.append(n)
             shot(f"status-bar-{n}")
+        if not swipe_home():
+            stuck.append(n)
         adb("shell", "am", "force-stop", package)
         launch()
     time.sleep(3)
+    print("Cold starts with a status bar:", shown, "and stuck on one swipe:", stuck)
     assert not shown, f"The status bar shows after launch {shown}"
+    assert not stuck, f"One swipe up does not leave the app after launch {stuck}"
     record(0, 17)
     shot("dial-classic")
     assert bar_hidden(), "The status bar shows while driving"

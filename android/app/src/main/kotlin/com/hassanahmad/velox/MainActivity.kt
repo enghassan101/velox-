@@ -103,6 +103,7 @@ class MainActivity : ComponentActivity(), Phone {
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         if (Build.VERSION.SDK_INT >= 28) window.attributes = window.attributes.apply { layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES }
         if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
+        applyBars() // before the first frame, so the window opens without a status bar
 
         if (Build.VERSION.SDK_INT >= 30) window.decorView.setOnApplyWindowInsetsListener { v, insets ->
             if (insets.isVisible(WindowInsets.Type.statusBars())) checkBars()
@@ -167,7 +168,7 @@ class MainActivity : ComponentActivity(), Phone {
         }
     }
     override fun onWindowFocusChanged(focus: Boolean) { super.onWindowFocusChanged(focus); if (focus) { hideTries = 0; applyBars(); checkBars() } }
-    /** The theme opens the window without a status bar. Android can still lose the request to hide the bar while a window opens. Look at what is really there and ask again. */
+    /** Android can lose the request to hide the bar while a window opens. Look at what is really there and ask again. */
     private var hideTries = 0
     private val hideAgain = Runnable {
         if (Build.VERSION.SDK_INT >= 30 && hasWindowFocus() && hideTries < 6 && window.decorView.rootWindowInsets?.isVisible(WindowInsets.Type.statusBars()) == true) {
