@@ -29,6 +29,7 @@ import android.view.ViewTreeObserver;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.view.accessibility.AccessibilityManager;
 import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
@@ -57,7 +58,7 @@ public final class MainActivity extends Activity {
     private volatile String insets = "";
     private WebView web;
     private boolean webGone;
-    private boolean wantPip;
+    private boolean wantPip, hudOn, lightBars;
     private volatile boolean ready;
     private String pendingOrigin;
     private GeolocationPermissions.Callback pendingCallback;
@@ -70,7 +71,8 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         web = new WebView(this);
         String theme = getPreferences(MODE_PRIVATE).getString("theme", "system");
-        web.setBackgroundColor("light".equals(theme) || ("system".equals(theme) && !night()) ? Color.WHITE : Color.BLACK);
+        lightBars = "light".equals(theme) || ("system".equals(theme) && !night());
+        web.setBackgroundColor(lightBars ? Color.WHITE : Color.BLACK);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
         web.getSettings().setGeolocationEnabled(true);
@@ -118,13 +120,15 @@ public final class MainActivity extends Activity {
         vibrator = Build.VERSION.SDK_INT >= 31
             ? ((VibratorManager) getSystemService(VIBRATOR_MANAGER_SERVICE)).getDefaultVibrator()
             : (Vibrator) getSystemService(VIBRATOR_SERVICE);
-        // Full screen: status and navigation bars hide; a swipe from the edge shows them briefly.
+        // The page draws behind both bars; the navigation bar is see-through
+        getWindow().setNavigationBarColor(Color.TRANSPARENT);
+        if (Build.VERSION.SDK_INT >= 29) getWindow().setNavigationBarContrastEnforced(false);
         if (Build.VERSION.SDK_INT >= 28) {
             WindowManager.LayoutParams lp = getWindow().getAttributes();
             lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
             getWindow().setAttributes(lp);
         }
-        // The bars are hidden but their space stays free: they come back on a swipe, and the camera sits there
+        // The status bar is hidden but its space stays free: it comes back on a swipe, and the camera sits there
         web.setOnApplyWindowInsetsListener((v, in) -> {
             int left, top, right, bottom;
             if (Build.VERSION.SDK_INT >= 30) {
@@ -139,7 +143,7 @@ public final class MainActivity extends Activity {
             return in;
         });
         if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
-        hideSystemBars();
+        applySystemBars();
         if (Build.VERSION.SDK_INT >= 33) registerBack();
         web.loadUrl("https://" + HOST + "/index.html");
     }
@@ -197,22 +201,27 @@ public final class MainActivity extends Activity {
     }
     private void pull() { if (!webGone) web.evaluateJavascript("window.veloxPull && veloxPull()", null); }
 
-    private void hideSystemBars() {
+    /** Hides the status bar. The navigation bar stays, or going home would take two swipes; only HUD hides it too. */
+    private void applySystemBars() {
         if (Build.VERSION.SDK_INT >= 30) {
             WindowInsetsController c = getWindow().getInsetsController();
             if (c == null) return;
-            c.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
             c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            c.hide(WindowInsets.Type.statusBars());
+            if (hudOn) c.hide(WindowInsets.Type.navigationBars()); else c.show(WindowInsets.Type.navigationBars());
+            int light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            c.setSystemBarsAppearance(lightBars && !hudOn ? light : 0, light);
         } else {
             getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_FULLSCREEN | (hudOn ? View.SYSTEM_UI_FLAG_HIDE_NAVIGATION : 0)
+                | (lightBars && !hudOn ? View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0)
                 | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
                 | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
         }
     }
     @Override public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        if (hasFocus) hideSystemBars();
+        if (hasFocus) applySystemBars();
     }
 
     /** Plays a named moment on the phone's haptic engine. Newer phones get their tuned primitives. */
@@ -357,6 +366,10 @@ public final class MainActivity extends Activity {
         }
         @JavascriptInterface public String insets() { return insets; }
         @JavascriptInterface public void ready() { ready = true; }
+        /** Screen readers explore by touch, so nothing may slide away from under them. */
+        @JavascriptInterface public boolean screenReader() {
+            return ((AccessibilityManager) getSystemService(ACCESSIBILITY_SERVICE)).isTouchExplorationEnabled();
+        }
         @JavascriptInterface public boolean isNight() { return night(); }
         /** Remembers the choice for the next launch, and keeps swiped-in system bars readable. */
         @JavascriptInterface public void setTheme(String choice, boolean light) {
@@ -364,9 +377,8 @@ public final class MainActivity extends Activity {
                 getPreferences(MODE_PRIVATE).edit().putString("theme", choice).apply();
                 if (webGone) return;
                 web.setBackgroundColor(light ? Color.WHITE : Color.BLACK);
-                WindowInsetsController c = Build.VERSION.SDK_INT >= 30 ? getWindow().getInsetsController() : null;
-                int bars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-                if (c != null) c.setSystemBarsAppearance(light ? bars : 0, bars);
+                lightBars = light;
+                applySystemBars();
             });
         }
         @JavascriptInterface public void autoPip(boolean on) {
@@ -381,6 +393,8 @@ public final class MainActivity extends Activity {
                 WindowManager.LayoutParams lp = getWindow().getAttributes();
                 lp.screenBrightness = on ? 1f : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
                 getWindow().setAttributes(lp);
+                hudOn = on;
+                applySystemBars();
                 setRequestedOrientation(on ? ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
             });
         }

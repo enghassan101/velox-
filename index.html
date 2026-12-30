@@ -51,7 +51,7 @@
   --slant:skewX(-9deg);
   --nav:74px; /* room for the floating bar */
   /* Space for the status bar, camera and gesture bar. The Android app sets --app-*: it hides
-     the system bars, and env() reads zero while they are hidden. */
+     the status bar, and env() reads zero while it is hidden. */
   --in-top:max(env(safe-area-inset-top),var(--app-top,0px)); --in-right:max(env(safe-area-inset-right),var(--app-right,0px));
   --in-bottom:max(env(safe-area-inset-bottom),var(--app-bottom,0px)); --in-left:max(env(safe-area-inset-left),var(--app-left,0px));
 }
@@ -171,14 +171,21 @@ body.over #fill{stroke:var(--bad)}
   font-size:13px;font-weight:600;letter-spacing:.05em;opacity:0;visibility:hidden;transition:opacity .4s var(--ease),transform .3s var(--spring);
 }
 .meter.live .hud-btn{opacity:1;visibility:visible;transition-delay:.2s,0s}
-/* Launch: the hand draws the Start ring in one turn. script: playIntro() */
-#intro{display:none}
-.meter.intro #intro{display:block}
-.meter.intro #ring{opacity:0}
-.meter.intro .go{transition:none}
-#intro circle{fill:none;stroke:var(--accent);stroke-width:3}
-#intro line{stroke:var(--accent);stroke-width:5;stroke-linecap:round}
-.boot #ring,.boot .go,.boot .brand,.boot .status,.boot .nav{opacity:0}
+/* Launch: the hand draws the Start ring in one turn. script: playIntro()
+   While html.boot is set, everything is already drawn at an unseeable opacity, each part on its own
+   layer. First-time drawing is slow on phones, so it has to be over before anything moves. */
+#intro{display:none;position:absolute;left:50%;top:50.588%;width:45.834%;aspect-ratio:1;transform:translate(-50%,-50%);pointer-events:none}
+.boot #intro{display:block}
+#intro .half{position:absolute;top:0;bottom:0;width:50%;overflow:hidden}
+#intro .l{left:0}#intro .r{left:50%}
+#intro .half div{position:absolute;top:0;left:0;width:200%;height:100%;transform:rotate(-180deg);opacity:.004;will-change:transform,opacity}
+#intro .r div{left:-100%}
+#intro svg{display:block;width:100%;height:100%;fill:none;stroke:var(--accent);stroke-width:3}
+#intro .turn{position:absolute;inset:0;transform:rotate(180deg);will-change:transform}
+#intro .turn i{position:absolute;left:48.485%;top:-7.576%;width:3.03%;height:18.18%;border-radius:99px;background:var(--accent);opacity:.004;will-change:transform,opacity}
+.boot #ring,.boot #labels text,.boot #ticks,.boot #hand{opacity:.004;transition:none}
+.boot .go,.boot .brand,.boot .status,.boot .nav,.boot .last{opacity:.004;transition:none;will-change:opacity}
+.boot .readout,.boot .hud-btn{opacity:.004;transition:none;visibility:visible;pointer-events:none}
 /* Minimal view: just the number */
 body.minimal .meter.live>svg{opacity:0;transform:scale(.94)}
 body.minimal .speed{font-size:62cqw}
@@ -242,12 +249,10 @@ body.paused .cta .time{color:var(--text-2)}
 .page.tab{transform:translateY(12px);opacity:0;transition:transform .3s var(--ease),opacity .2s linear,visibility 0s .2s;padding-bottom:calc(var(--in-bottom) + var(--nav) + 28px)}
 .page.tab.open{transform:none;opacity:1;transition:transform .36s var(--ease),opacity .24s linear,visibility 0s}
 #trip{z-index:16}
-.hero{position:relative;overflow:hidden;min-height:132px;padding:24px 22px 20px;border-radius:32px 32px 32px 10px;background:var(--surface);display:flex;flex-direction:column;justify-content:flex-end}
+.hero{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 20px 18px 22px;border-radius:28px;background:var(--surface)}
+.badge{display:grid;place-items:center;flex:none;width:60px;height:60px;border-radius:20px;background:var(--bg);color:var(--accent)}
+.badge .ic{width:28px;height:28px}
 .page h1{font-family:var(--num);font-weight:400;font-size:50px;letter-spacing:.03em;line-height:1}
-.motif{position:absolute;right:-48px;top:-14px;width:176px;fill:none}
-.motif path{stroke:var(--text);stroke-width:16;opacity:.05}
-.motif .t{stroke-width:9;stroke-dasharray:1.5 11;opacity:.16}
-.motif .h{stroke:var(--accent);stroke-width:7;stroke-linecap:round;opacity:1}
 
 /* ── Card groups: big outer corners, tight inner ones ───── */
 .sec{margin:26px 0 9px 14px}
@@ -399,8 +404,10 @@ body.tracking .toast{display:none}
 .nav{
   position:fixed;z-index:15;left:0;right:0;bottom:calc(var(--in-bottom) + 10px);width:fit-content;margin:0 auto;display:flex;gap:4px;padding:5px;
   border-radius:999px;background:var(--surface);box-shadow:0 0 0 1px var(--line),0 10px 30px rgba(0,0,0,.22);
+  transition:transform .32s var(--ease);
 }
 .nav button{display:flex;align-items:center;justify-content:center;height:50px;min-width:62px;padding:0 19px;border-radius:999px;color:var(--text-2);transition:background .3s var(--ease),color .2s linear}
+.nav.away{transform:translateY(calc(100% + var(--in-bottom) + 24px))}
 .nav span{display:block;max-width:0;overflow:hidden;opacity:0;font-size:17px;font-weight:600;letter-spacing:.02em;white-space:nowrap;transition:max-width .34s var(--ease),margin .34s var(--ease),opacity .2s linear}
 .nav [aria-current]{background:var(--accent);color:#0C0C0B}
 .nav [aria-current] span{max-width:90px;margin-left:9px;opacity:1}
@@ -418,6 +425,7 @@ body.tracking .toast{display:none}
 @media (orientation:landscape) and (max-height:600px){
   /* The bar becomes a rail on the right */
   .nav{left:auto;right:calc(var(--in-right) + 12px);top:0;bottom:0;margin:auto 0;height:fit-content;flex-direction:column}
+  .nav.away{transform:translateX(calc(100% + var(--in-right) + 24px))}
   .nav button{min-width:0;width:50px;padding:0}.nav [aria-current] span{max-width:0;margin:0}
   .app{padding-bottom:calc(var(--in-bottom) + 10px);padding-right:calc(var(--in-right) + var(--nav) + 12px)}
   .page.tab{padding-right:calc(var(--in-right) + var(--nav) + 20px);padding-bottom:calc(var(--in-bottom) + 24px)}
@@ -455,8 +463,12 @@ body.tracking .toast{display:none}
         <g id="labels" text-anchor="middle"></g>
         <line id="limit-mark" stroke-width="3"/>
         <line id="hand" stroke-width="4.5" stroke-linecap="round" x1="180" y1="38" x2="180" y2="2"/>
-        <g id="intro"><circle id="intro-ring" cx="180" cy="172" r="80" pathLength="1000" stroke-dasharray="1000 1000" stroke-dashoffset="1000" transform="rotate(90 180 172)"/><line id="intro-hand" x1="180" x2="180"/></g>
       </svg>
+      <div id="intro" aria-hidden="true">
+        <div class="half l"><div><svg viewBox="-82.5 -82.5 165 165"><path d="M0 80A80 80 0 0 1 0-80"/></svg></div></div>
+        <div class="half r"><div><svg viewBox="-82.5 -82.5 165 165"><path d="M0-80A80 80 0 0 1 0 80"/></svg></div></div>
+        <div class="turn"><i></i></div>
+      </div>
       <button class="go" id="go" aria-label="Start tracking">Start</button>
       <div class="readout">
         <div class="speed" id="speed" role="button" tabindex="0" aria-label="Current speed. Tap to switch view">0</div>
@@ -492,7 +504,7 @@ body.tracking .toast{display:none}
 
 <section class="page tab" id="history" tabindex="-1" aria-label="Trips" inert>
   <div class="page-in">
-    <div class="hero"><svg class="motif" viewBox="0 0 200 200" aria-hidden="true"><path d="M43.4 156.6A80 80 0 1 1 156.6 156.6" pathLength="100"/><path class="t" d="M43.4 156.6A80 80 0 1 1 156.6 156.6"/><path class="h" d="M60 52L40 28"/></svg><h1>Trips</h1><p class="sum" id="history-sum"></p></div>
+    <div class="hero"><div><h1>Trips</h1><p class="sum" id="history-sum"></p></div><span class="badge"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg></span></div>
     <div id="history-list"></div>
   </div>
 </section>
@@ -516,7 +528,7 @@ body.tracking .toast{display:none}
 <div class="scrim" id="scrim"></div>
 <section class="page tab" id="settings" tabindex="-1" aria-label="Settings" inert>
   <div class="page-in">
-  <div class="hero"><svg class="motif" viewBox="0 0 200 200" aria-hidden="true"><path d="M43.4 156.6A80 80 0 1 1 156.6 156.6" pathLength="100"/><path class="t" d="M43.4 156.6A80 80 0 1 1 156.6 156.6"/><path class="h" d="M60 52L40 28"/></svg><h1>Settings</h1><p class="sum">Driving, look and phone</p></div>
+  <div class="hero"><div><h1>Settings</h1><p class="sum">Driving, look and phone</p></div><span class="badge"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle class="dot" cx="12" cy="12" r="3"/></svg></span></div>
 
   <h2 class="cap sec">Driving</h2>
   <div class="group">
@@ -916,36 +928,48 @@ function morph(to, ms, mid) {
   };
   if (calm()) draw(1); else stopMorph = animate(ms, draw);
 }
-/* The hand runs once around and draws the Start ring behind it; the rest fades in as it lands. */
+/* The hand runs once around and draws the Start ring behind it; the rest fades in as it lands.
+   Only transform and opacity move, so the browser plays it off the main thread and a busy page can't hold it up. */
+const INTRO_MS = 1100;
 function playIntro() {
   if (calm() || !flags.intro || meterState !== 'idle' || tracking) { endIntro(); return; }
-  const ring = $('intro-ring'), hand = $('intro-hand'), go = $('go'), around = [document.querySelector('.brand'), $('status'), $('nav')];
-  const draw = t => {
-    const f = glide(t), show = 1 - Math.pow(1 - clamp((t - .45) / .55), 3), len = 15 * (1 - clamp((t - .72) / .28));
-    ring.setAttribute('stroke-dashoffset', (1000 * (1 - f)).toFixed(2));
-    hand.setAttribute('y1', 92 - len); hand.setAttribute('y2', 92 + len);
-    hand.setAttribute('transform', `rotate(${(180 + 360 * f).toFixed(2)} ${CX} ${CY})`);
-    hand.style.opacity = Math.min(1, len / 3);
-    go.style.opacity = show; go.style.transform = `translate(-50%,-50%) scale(${(.94 + .06 * show).toFixed(4)})`;
-    for (const e of around) e.style.opacity = show;
-    if (t >= 1) endIntro();
-  };
-  $('meter').classList.add('intro'); draw(0);
-  document.documentElement.classList.remove('boot');
-  stopIntro = animate(1100, draw);
+  const at = t => ({ f: glide(t), show: 1 - Math.pow(1 - clamp((t - .4) / .6), 3), len: 1 - clamp((t - .72) / .28) });
+  const n = 66, steps = Array.from({ length: n + 1 }, (_, i) => ({ t: i / n, ...at(i / n) }));
+  const play = (e, frame) => e.animate(steps.map(frame), { duration: INTRO_MS, fill: 'both' });
+  const part = q => document.querySelector('#intro ' + q), turn = d => `rotate(${d.toFixed(2)}deg)`;
+  const fade = p => ({ opacity: Math.max(.004, p.show) });
+  const all = [
+    play(part('.l div'), p => ({ transform: turn(Math.min(360 * p.f, 180) - 180), opacity: p.f > 0 ? 1 : .004 })),
+    play(part('.r div'), p => ({ transform: turn(Math.max(360 * p.f, 180) - 360), opacity: p.f > .5 ? 1 : .004 })),
+    play(part('.turn'), p => ({ transform: turn(180 + 360 * p.f) })),
+    play(part('i'), p => ({ transform: `scaleY(${p.len.toFixed(3)})`, opacity: Math.min(1, p.t / .05, p.len * 5) })),
+    ...[$('go'), document.querySelector('.brand'), $('status'), $('nav'), $('last')].map(e => play(e, fade)),
+  ];
+  stopIntro = () => all.forEach(a => { a.onfinish = null; a.cancel(); });
+  all[0].onfinish = endIntro;
 }
 function endIntro() {
+  document.documentElement.classList.remove('boot');
   if (stopIntro) { stopIntro(); stopIntro = null; }
-  document.documentElement.classList.remove('boot'); $('meter').classList.remove('intro');
-  for (const e of [$('go'), document.querySelector('.brand'), $('status'), $('nav')]) { e.style.opacity = ''; e.style.transform = ''; }
 }
-// Runs once the fonts are in, so nothing loads or shifts while it moves
-function launch() {
+// Resolves once the phone has finished the slow first drawing: a few frames in a row arrive on time
+const settled = () => new Promise(ok => {
+  let first = null, last = null, steady = 0;
+  const step = now => {
+    if (first === null) first = now;
+    else steady = now - last < 30 ? steady + 1 : 0;
+    last = now;
+    if (steady >= 5 || now - first > 1200) ok(); else requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+});
+// Runs once the fonts and the last trip are in, so nothing loads or shifts while it moves
+function launch(content) {
   const fonts = document.fonts ? Promise.all(['400 40px "Bebas Neue"', '600 16px "Barlow Condensed"'].map(f => document.fonts.load(f))) : Promise.resolve();
-  Promise.race([fonts, new Promise(ok => setTimeout(ok, 600))]).catch(() => {}).then(() => {
+  Promise.race([Promise.all([fonts, content]), new Promise(ok => setTimeout(ok, 600))]).catch(() => {}).then(() => {
     androidCall('ready'); // the app has held back its first frame until now
-    requestAnimationFrame(() => requestAnimationFrame(playIntro));
-  });
+    return settled();
+  }).then(playIntro);
 }
 
 function openDial() {
@@ -1233,6 +1257,7 @@ function syncLayers() {
   $('scrim').classList.toggle('open', layers.some(l => $(l.id).classList.contains('sheet')));
   // The bar works on the main screen and on the tabs, not under a sheet or a detail page
   const tab = layers.length && $(layers[0].id).classList.contains('tab') ? layers[0].id : 'home';
+  showNav(true);
   $('nav').inert = layers.length > (tab === 'home' ? 0 : 1);
   document.querySelectorAll('[data-tab]').forEach(b => { if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
 }
@@ -1257,6 +1282,18 @@ function closeTop() {
   if (l.id === 'hud') setHud(false);
   if (l.focus && l.focus.isConnected) l.focus.focus({ preventScroll: true });
 }
+/* The bar slides away while a list scrolls down and returns on the way up. It stays for screen readers. */
+function showNav(on) { $('nav').classList.toggle('away', !on); }
+for (const id of ['history', 'settings']) {
+  const page = $(id); let y = 0, run = 0;
+  page.addEventListener('scroll', () => {
+    const now = Math.max(0, Math.min(page.scrollTop, page.scrollHeight - page.clientHeight)), d = now - y;
+    y = now; run = d * run < 0 ? d : run + d; // distance since the last change of direction
+    if (now < 24 || run < -12) showNav(true);
+    else if (run > 20 && page.classList.contains('open') && !androidCall('screenReader', false)) showNav(false);
+  }, { passive: true });
+}
+$('nav').addEventListener('focusin', () => showNav(true));
 function goTab(id) {
   const open = layers.length ? layers[0] : null;
   if (id === (open ? open.id : 'home')) { if (open) $(id).scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' }); return; }
@@ -1671,8 +1708,8 @@ window.veloxInsets = (...px) => ['top', 'right', 'bottom', 'left'].forEach((k, i
 const insets = androidCall('insets', ''); if (insets) window.veloxInsets(...insets.split(','));
 applyTheme(); applyView(); applyFont(); applySize(); applyFlags(); syncSwitches();
 setRing(IDLE.r, IDLE.w, IDLE.gap);
-buildTicks(); setUnit(unit, false); launch();
-refreshLast(); recover().catch(() => {});
+buildTicks(); setUnit(unit, false); launch(refreshLast());
+recover().catch(() => {});
 }
 </script>
 </body>

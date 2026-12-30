@@ -47,6 +47,15 @@ adb("shell", "input", "keyevent", "KEYCODE_WAKEUP")
 adb("shell", "wm", "dismiss-keyguard")
 
 
+# Gesture navigation, as on current phones
+adb("shell", "cmd", "overlay", "enable-exclusive", "--category", "com.android.internal.systemui.navbar.gestural")
+time.sleep(4)
+
+
+def in_front():
+    return any(package in line for line in adb("shell", "dumpsys", "activity", "activities").splitlines() if "ResumedActivity" in line)
+
+
 def launch():
     adb("shell", "am", "start", "-W", "-n", package + "/com.hassanahmad.velox.MainActivity")
 
@@ -104,8 +113,10 @@ drive(1, 3)
 # The trip keeps recording while another app is in front and the screen is off
 assert recording(), adb("shell", "dumpsys", "activity", "services", package)
 shot("2-drive")
-adb("shell", "input", "keyevent", "KEYCODE_HOME")
-time.sleep(2)
+assert in_front()
+adb("shell", "input", "swipe", "206", "847", "206", "400", "120")
+time.sleep(3)
+assert not in_front(), "One swipe up does not leave the app"
 shot("3-status-bar-chip")
 print("\n".join(notification()))
 assert any("km/h" in line for line in notification()), "The notification does not show the speed"
@@ -147,6 +158,9 @@ launch()
 tap("Settings")
 wait_for("Over other apps")
 shot("4-settings")
+adb("shell", "input", "swipe", "206", "600", "206", "250", "400")
+time.sleep(1)
+shot("8-scrolled")
 assert not pill()
 adb("shell", "input", "keyevent", "KEYCODE_BACK")
 adb("shell", "input", "keyevent", "KEYCODE_HOME")
@@ -174,4 +188,4 @@ drive(12, 19)
 adb("shell", "am", "force-stop", package)
 launch()
 wait_for("cut short")
-print("Verified cold launch, auto theme, live fixes, HUD, small window, background recording, status bar speed, floating speed, trip save, back and recovery on Android.")
+print("Verified cold launch, one swipe home, auto theme, live fixes, HUD, small window, background recording, status bar speed, floating speed, trip save, back and recovery on Android.")

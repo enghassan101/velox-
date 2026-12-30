@@ -198,6 +198,18 @@ with sync_playwright() as playwright:
     until(page, "!document.querySelector('.page.open')")
     assert page.locator('[data-tab="home"]').get_attribute("aria-current") == "page"
 
+    # The bar slides away on the way down the page and returns on the way up
+    page.locator('[data-tab="settings"]').click()
+    page.mouse.move(200, 400)
+    page.mouse.wheel(0, 500)
+    until(page, "document.getElementById('nav').getBoundingClientRect().top >= innerHeight")
+    page.mouse.wheel(0, -120)
+    until(page, "document.getElementById('nav').getBoundingClientRect().bottom < innerHeight")
+    page.mouse.wheel(0, 500)
+    until(page, "document.getElementById('nav').classList.contains('away')")
+    page.go_back()
+    until(page, "!document.querySelector('.page.open') && !document.getElementById('nav').classList.contains('away')")
+
     # Options change the drive screen
     page.locator('[data-tab="settings"]').click()
     page.clock.run_for(600)
@@ -302,7 +314,7 @@ with sync_playwright() as playwright:
     page.evaluate("phone.night = true; veloxTheme()")
     assert page.locator("html").get_attribute("data-theme") == "dark"
     # Start works while the logo is still sweeping
-    until(page, "document.getElementById('meter').classList.contains('intro')")
+    until(page, "document.getElementById('intro').getAnimations({subtree: true}).length === 4")
     page.locator("#go").click()
     page.clock.run_for(3000)
     assert page.locator("#meter").get_attribute("class").split() == ["meter", "live"]

@@ -65,7 +65,8 @@ Tap **HUD** beside the dial during a trip and lay the phone flat under the winds
 - Type: Barlow Condensed for text (or the system font, in Settings) and Bebas Neue for numbers. Live numbers and the logo are slanted.
 - Turn the phone sideways for a two column layout that suits a car mount.
 - Tap the GPS status for accuracy, fix rate, altitude and position. The Android app adds satellites used and seen, signal strength and constellations. When location is off or blocked, it opens the right settings.
-- Launch is one movement: the hand draws the Start ring in a single turn, on one clock, once the page has loaded. Reduced motion is honoured.
+- Launch is one movement: the hand draws the Start ring in a single turn. Everything is drawn once before it starts, and it runs off the main thread, so it can't stall halfway. Reduced motion is honoured.
+- The floating bar slides away while scrolling down and returns on the way up. The Android app hides only the status bar, so one swipe goes home.
 - Hold the main button to stop a trip, so a stray tap while driving can't end it. Tap the unit or swipe the dial to change units. Tap the speed for the minimal view.
 
 ## Run the web app
