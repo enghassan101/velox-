@@ -87,8 +87,8 @@ def install(apk):
         adb("shell", "pm", "grant", package, "android.permission." + permission)
 
 
-def in_front():
-    return any(package in line for line in adb("shell", "dumpsys", "activity", "activities").splitlines() if "ResumedActivity" in line)
+def in_front(app=package):
+    return any(app in line for line in adb("shell", "dumpsys", "activity", "activities").splitlines() if "ResumedActivity" in line)
 
 
 def launch():
@@ -120,13 +120,16 @@ def shot(name):
         subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=out, timeout=40, check=True)
 
 
-def swipe_home():
-    """One swipe up from the bottom edge. True once Velox has left the front."""
+def swipe_home(app=package):
+    """One swipe up from the bottom edge. True once the app has left the front."""
     swipe(206, 847, 206, 400, 120)
     deadline = time.monotonic() + 15  # the home screen can be slow to load, but it gets one swipe only
-    while in_front() and time.monotonic() < deadline:
+    while in_front(app) and time.monotonic() < deadline:
         time.sleep(1)
-    return not in_front()
+    if not in_front(app):
+        return True
+    print("Stuck in", app, "\n".join(line.strip() for line in adb("shell", "dumpsys", "window").splitlines() if re.search(r"mCurrentFocus|mFocusedApp|mTopFullscreen", line)))
+    return False
 
 
 def pixel(x, y):
@@ -237,7 +240,16 @@ def suite_drive():
             shot(f"stuck-after-swipe-{n}")
             key("HOME")
         time.sleep(2)
-    print("Swipes that did not leave the app:", stuck)
+    # The same swipe in Android's own Settings, to tell a fault of Velox from one of the emulator
+    control = []
+    for n in range(8):
+        adb("shell", "am", "start", "-W", "-a", "android.settings.SETTINGS")
+        time.sleep(3)
+        if not swipe_home("com.android.settings"):
+            control.append(n)
+            key("HOME")
+        time.sleep(2)
+    print("Swipes that did not leave the app:", stuck, "and Android's Settings:", control)
     assert not stuck, f"One swipe up does not leave the app: {stuck} of 8"
     shot("3-status-bar-chip")
     print("\n".join(notification()))
