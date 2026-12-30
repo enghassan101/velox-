@@ -167,7 +167,7 @@ fun VeloxApp(ui: Ui, activity: MainActivity, sky: Sky) {
         }
         val covered = ui.trip != null || ui.customize || ui.sheet.isNotEmpty() || ui.hud
         val fade = ui.motion
-        Nav(ui.tab, wide, bar || ui.tab == "drive", if (wide) Modifier.align(Alignment.CenterEnd).padding(end = right - 10.dp) else Modifier.align(Alignment.BottomCenter).padding(bottom = bottom + 10.dp), { part(fade.intro, .4f, 1f) }, !covered) {
+        Nav(ui.tab, wide, maxWidth >= 320.dp && !wide, bar || ui.tab == "drive", if (wide) Modifier.align(Alignment.CenterEnd).padding(end = right - 10.dp) else Modifier.align(Alignment.BottomCenter).padding(bottom = bottom + 10.dp), { part(fade.intro, .4f, 1f) }, !covered) {
             if (it != ui.tab) { haptics.select(); ui.tab = it }
         }
         Side(ui.customize) { Customize(detail) { ui.back() } }
@@ -220,7 +220,7 @@ private val TABS = listOf(Triple("drive", "Drive", Glyphs.gauge), Triple("trips"
 
 /** The floating bar, or a rail on the right when the phone lies sideways. */
 @Composable
-private fun Nav(tab: String, wide: Boolean, shown: Boolean, modifier: Modifier, intro: () -> Float, usable: Boolean, pick: (String) -> Unit) {
+private fun Nav(tab: String, wide: Boolean, names: Boolean, shown: Boolean, modifier: Modifier, intro: () -> Float, usable: Boolean, pick: (String) -> Unit) {
     val c = V.c
     val away by animateFloatAsState(if (shown) 0f else 1f, soft(320))
     val density = LocalDensity.current
@@ -230,9 +230,9 @@ private fun Nav(tab: String, wide: Boolean, shown: Boolean, modifier: Modifier, 
             Row(Modifier.clip(CircleShape).background(if (on) c.accent else Color.Transparent)
                 .selectable(on, remember { MutableInteractionSource() }, null, usable, Role.Tab) { pick(key) }
                 .semantics { contentDescription = name }
-                .height(50.dp).padding(horizontal = if (wide) 14.dp else 20.dp), Arrangement.Center, Alignment.CenterVertically) {
+                .height(50.dp).padding(horizontal = if (names) 20.dp else 14.dp), Arrangement.Center, Alignment.CenterVertically) {
                 Ico(glyph, 22.dp, if (on) c.onAccent else c.text2)
-                if (!wide) AnimatedVisibility(on, enter = expandHorizontally(soft()) + fadeIn(soft()), exit = shrinkHorizontally(soft()) + fadeOut(soft(120))) {
+                if (names) AnimatedVisibility(on, enter = expandHorizontally(soft()) + fadeIn(soft()), exit = shrinkHorizontally(soft()) + fadeOut(soft(120))) {
                     Bold(name, 17, c.onAccent, Modifier.padding(start = 9.dp).clearAndSetSemantics {}, 1)
                 }
             }

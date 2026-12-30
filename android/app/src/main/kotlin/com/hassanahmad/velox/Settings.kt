@@ -6,7 +6,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
@@ -17,6 +20,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -91,7 +95,7 @@ fun Settings(scroll: ScrollState, padding: PaddingValues, phone: Phone, customiz
             Choice(SpeedUnit.entries.map { it.key to it.label }, prefs.unitKey) { prefs.setUnit(SpeedUnit.of(it)); phone.pinChanged() }
         }
         Rule()
-        Line("Speed alert", "When you go over") {
+        WideLine("Speed alert", "When you go over") {
             fun step(dir: Int) {
                 val old = (prefs.limit * unit.perMs / unit.step).roundToInt() * unit.step
                 val v = if (prefs.limit <= 0) (if (dir < 0) return else unit.first) else (old + dir * unit.step).coerceIn(0, unit.full.last())
@@ -130,7 +134,7 @@ fun Settings(scroll: ScrollState, padding: PaddingValues, phone: Phone, customiz
         }
         if (prefs.pin == "float" && state != "ok") {
             Rule()
-            Line("Smaller pill", "Needs an extra permission") { Button("Set up", onClick = pillHelp) }
+            WideLine("Smaller pill", "Needs an extra permission") { Button("Set up", onClick = pillHelp) }
         }
     }
 
@@ -163,6 +167,7 @@ private fun Step(sign: String, label: String, onClick: () -> Unit) =
 
 private val SIZES = listOf("small" to "Small", "normal" to "Normal", "large" to "Large", "larger" to "Extra large")
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Display() = Card {
     val prefs = V.prefs
@@ -191,21 +196,24 @@ private fun Display() = Card {
         T("$shown%", 32, c.accent, FontWeight.SemiBold, lines = 1)
     }
     Slider("Scale everything", prefs.scale, 50..200, step = 5, onChange = { shown = it }, onDone = ::apply)
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.spacedBy(8.dp)) {
-        for (v in listOf(85, 100, 115, 130)) {
+    val chips = @Composable { list: List<Int> -> Row(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.spacedBy(8.dp)) {
+        for (v in list) {
             val on = v == prefs.scale
             Box(Modifier.weight(1f).press { haptics.select(); apply(v) }.clip(CircleShape).background(if (on) c.accent else c.raised).defaultMinSize(minHeight = 46.dp).padding(horizontal = 4.dp), Alignment.Center) {
                 Bold("$v%", 17, if (on) c.onAccent else c.text, lines = 1)
             }
         }
+    } }
+    BoxWithConstraints {
+        if (maxWidth >= 230.dp) chips(listOf(85, 100, 115, 130)) else Column { chips(listOf(85, 100)); chips(listOf(115, 130)) }
     }
-    Row(Modifier.fillMaxWidth().padding(top = 14.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+    FlowRow(Modifier.fillMaxWidth().padding(top = 14.dp), Arrangement.spacedBy(10.dp)) {
         val focus = LocalFocusManager.current
         var text by remember(prefs.scale) { mutableStateOf(prefs.scale.toString()) }
         val typed = text.toIntOrNull()?.takeIf { it in 50..200 }
         val ready = typed != null && typed != prefs.scale
         fun use() { if (typed != null) { haptics.select(); focus.clearFocus(); apply(typed) } }
-        Box(Modifier.weight(1f)) {
+        Box(Modifier.weight(1f).widthIn(min = 110.dp)) {
             val shape = RoundedCornerShape(14.dp)
             Row(Modifier.padding(top = 9.dp).fillMaxWidth().clip(shape).border(1.5.dp, if (text.isNotEmpty() && typed == null) c.bad else c.track, shape).defaultMinSize(minHeight = 58.dp).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                 BasicTextField(text, { t -> text = t.filter { it.isDigit() }.take(3) }, Modifier.weight(1f).semantics { contentDescription = "Custom size" }, singleLine = true,
@@ -216,7 +224,7 @@ private fun Display() = Card {
             // The label sits on the outline
             T("Custom size", 14, c.text2, modifier = Modifier.offset(x = 14.dp).background(c.card).padding(horizontal = 5.dp))
         }
-        Box(Modifier.padding(top = 9.dp).press(enabled = ready, onClick = ::use).clip(CircleShape).background(if (ready) c.accent else c.accent.copy(alpha = .26f)).defaultMinSize(minHeight = 52.dp).padding(horizontal = 24.dp), Alignment.Center) {
+        Box(Modifier.padding(top = 12.dp).press(enabled = ready, onClick = ::use).clip(CircleShape).background(if (ready) c.accent else c.accent.copy(alpha = .26f)).defaultMinSize(minHeight = 52.dp).padding(horizontal = 24.dp), Alignment.Center) {
             Bold("Apply", 17, if (ready) c.onAccent else c.text)
         }
     }

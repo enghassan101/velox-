@@ -17,6 +17,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -186,6 +187,13 @@ fun Line(title: String, sub: String = "", modifier: Modifier = Modifier, subColo
         }
         end()
     }
+
+/** A line with a wide control: on narrow or enlarged screens the control moves below the text. */
+@Composable
+fun WideLine(title: String, sub: String, end: @Composable () -> Unit) = BoxWithConstraints {
+    if (maxWidth >= 270.dp) Line(title, sub, end = end)
+    else Column(Modifier.padding(bottom = 14.dp)) { Line(title, sub); end() }
+}
 
 @Composable
 fun SwitchLine(title: String, sub: String = "", on: Boolean, onChange: (Boolean) -> Unit) {

@@ -68,6 +68,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -174,9 +175,9 @@ private fun Notes() {
 private fun Top(act: DriveActions, fade: Modifier) = Row(fade.fillMaxWidth().height(48.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
     val status = V.engine.status
     val c = V.c
-    Row(Modifier.clearAndSetSemantics { contentDescription = "Velox" }, verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.weight(1f).clearAndSetSemantics { contentDescription = "Velox" }, verticalAlignment = Alignment.CenterVertically) {
         Mark(24.dp)
-        BasicText("Velox", Modifier.padding(start = 9.dp, top = 3.dp), numberStyle(with(LocalDensity.current) { 27.dp.toSp() }).copy(letterSpacing = .06.em), color = { c.text })
+        BasicText("Velox", Modifier.padding(start = 9.dp, top = 3.dp), numberStyle(with(LocalDensity.current) { 27.dp.toSp() }).copy(letterSpacing = .06.em), color = { c.text }, maxLines = 1)
     }
     Row(Modifier.press(shrink = .94f, onClick = act.gps).clip(CircleShape).background(c.card).border(1.dp, c.line, CircleShape).height(44.dp).padding(start = 13.dp, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically) {
@@ -428,9 +429,9 @@ fun Hud(motion: DialMotion, exit: () -> Unit) {
     val over = prefs.limit > 0 && engine.live.speed > prefs.limit
     val density = LocalDensity.current
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black).press("Controls", shrink = 1f) { bar = !bar }.semantics { contentDescription = "HUD speed $number" }, Alignment.Center) {
-        val size = min(maxWidth * .6f, maxHeight * .8f)
-        Column(Modifier.graphicsLayer { scaleY = if (prefs.mirror) -1f else 1f }, horizontalAlignment = Alignment.CenterHorizontally) {
-            BasicText(number.toString(), style = numberStyle(with(density) { size.toSp() }, false).copy(lineHeight = 1.em), overflow = TextOverflow.Visible, color = { if (over) Color(0xFFFF3049) else Color.White }, maxLines = 1, softWrap = false)
+        val size = min(maxWidth * .58f, maxHeight * .76f)
+        Column(Modifier.padding(bottom = if (bar) 64.dp else 0.dp).graphicsLayer { scaleY = if (prefs.mirror) -1f else 1f }, horizontalAlignment = Alignment.CenterHorizontally) {
+            BasicText(number.toString(), style = numberStyle(with(density) { size.toSp() }, false).copy(lineHeight = .84.em, lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)), overflow = TextOverflow.Visible, color = { if (over) Color(0xFFFF3049) else Color.White }, maxLines = 1, softWrap = false)
             // It says so when the speed can't be trusted
             T(if (engine.status.gps == Gps.LOCK) prefs.unit.label.uppercase() else engine.status.text.uppercase(), 26, Color(0xFFC9C8C3), FontWeight.SemiBold, spacing = .14.em)
         }
