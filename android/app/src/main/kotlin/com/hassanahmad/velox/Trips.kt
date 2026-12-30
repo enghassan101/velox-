@@ -217,7 +217,7 @@ private fun Graph(all: List<Pt>, meta: TripMeta, mark: (Pt?) -> Unit) {
     val c = V.c
     val unit = V.prefs.unit
     // Nothing is stored while standing still, so hold the line at zero until the next point
-    val pts = remember(all) { buildList {
+    val pts = remember(all) { buildList<Pt> {
         for (p in thin(all, 700)) { val q = lastOrNull(); if (q != null && q.v == 0.0 && p.t - q.t > 3) add(Pt(p.t - 1, q.lat, q.lon, 0.0, q.alt)); add(p) }
     } }
     val end = max(all.last().t, 1.0)
