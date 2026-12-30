@@ -101,7 +101,7 @@ class Trip(val start: Long) {
         if (stepped) { lat = f.lat; lon = f.lon; anchorT = f.t }
 
         val sensor = f.speed != null && f.speed >= 0 && f.speed < 120
-        var v = if (sensor) f.speed!! else if (dtS > 0) segM / dtS else 0.0
+        var v = if (sensor) f.speed else if (dtS > 0) segM / dtS else 0.0
         source = if (sensor) "GPS Doppler" else "From distance"
         // Indoors a loose fix can report a few km/h while you stand still
         if (acc != null && acc > 20 && v < 2.5) v = 0.0

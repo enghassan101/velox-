@@ -60,11 +60,12 @@ def swipe(x1, y1, x2, y2, ms):
 
 def scroll_to(label, exact=True):
     """Scrolls a page down until the label stands clear of the edges."""
-    for _ in range(25):
+    for step in range(30):
         for value, (_, top, _, bottom) in nodes():
             if label.lower() in ([v.lower() for v in value.split(" | ")] if exact else value.lower()) and 60 < top and bottom < 700:
                 return
-        swipe(20, 620, 20, 380, 500)
+        # Down the page first, then back up
+        swipe(20, *((620, 20, 380) if step < 14 else (300, 20, 640)), 500)
         time.sleep(.6)
     shot("missing")
     raise AssertionError(f"Cannot scroll to {label!r}")
@@ -137,8 +138,15 @@ def hold_to_stop():
     swipe(x, y, x, y, 1500)
 
 
-def record(first, last):
-    tap("Start", True)
+def bar_hidden():
+    """On a dark screen the clock and icons of the status bar are the only bright thing up there."""
+    raw = subprocess.run(["adb", "exec-out", "screencap"], capture_output=True, timeout=40, check=True).stdout
+    width = int.from_bytes(raw[:4], "little")
+    return all(max(raw[16 + (y * width + x) * 4:][:3]) < 120 for y in (9, 12, 15) for x in range(300, 400))
+
+
+def record(first, last, start="Start"):
+    tap(start, True)
     wait_for("Hold to stop")
     for _ in range(3):
         drive(first, first)
@@ -266,7 +274,7 @@ def suite_drive():
     tap("Trips")
     time.sleep(1)
     shot("9-trips")
-    tap(" trip")
+    tap("M · ")  # the time in the row, "11:21 AM · 1 min"
     left, top, right, bottom = wait_for("Tap to rename")
     press(right - 10, (top + bottom) // 2)
     time.sleep(1)
@@ -298,7 +306,7 @@ def suite_upgrade():
     night(True)
     install(OLD)
     launch()
-    record(0, 6)
+    record(0, 6, "Start tracking")
     hold_to_stop()
     wait_for("Total")
     left, top, right, bottom = wait_for("Tap to rename")
@@ -308,7 +316,7 @@ def suite_upgrade():
     key("ENTER")
     time.sleep(1)
     back()
-    record(7, 16)
+    record(7, 16, "Start tracking")
     hold_to_stop()
     wait_for("Total")
     back()
@@ -322,7 +330,7 @@ def suite_upgrade():
     before = miles()
     # The app can be closed while a trip still records
     back()
-    tap("Start", True)
+    tap("Start tracking")
     wait_for("Hold to stop")
     drive(20, 27)
 
@@ -364,8 +372,12 @@ def suite_looks():
     install(APK)
     night(True)
     launch()
+    wait_for("Settings")
+    time.sleep(3)
+    assert bar_hidden(), "The status bar shows after launch"
     record(0, 8)
     shot("dial-classic")
+    assert bar_hidden(), "The status bar shows while driving"
     tap("Speed ")
     time.sleep(1)
     shot("dial-minimal")
@@ -377,6 +389,7 @@ def suite_looks():
     tap("Settings")
     time.sleep(1)
     shot("settings-1")
+    assert bar_hidden(), "The status bar shows in Settings"
     for n in (2, 3):
         swipe(206, 700, 206, 150, 900)
         time.sleep(1)

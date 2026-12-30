@@ -54,7 +54,7 @@ class Palette(
     val text: Color, val text2: Color, val text3: Color, val accent: Color, val ok: Color, val warn: Color, val bad: Color,
 ) {
     val onAccent = if (contrast(accent, INK) >= contrast(accent, Color.White)) INK else Color.White
-    val track = lerp(bg, text, if (dark) .13f else .10f)
+    val track = lerp(bg, text, if (dark) .27f else .10f)
     /** Colours a route from slow, 0, to fast, 4. */
     fun ramp(level: Int) = lerp(lerp(bg, text, .42f), accent, level / 4f)
     companion object { val INK = Color(0xFF0C0C0B) }

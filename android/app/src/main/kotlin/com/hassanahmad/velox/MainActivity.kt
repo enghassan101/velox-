@@ -104,6 +104,11 @@ class MainActivity : ComponentActivity(), Phone {
         if (Build.VERSION.SDK_INT >= 28) window.attributes = window.attributes.apply { layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES }
         if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
 
+        if (Build.VERSION.SDK_INT >= 30) window.decorView.setOnApplyWindowInsetsListener { v, insets ->
+            if (insets.isVisible(WindowInsets.Type.statusBars())) checkBars()
+            v.onApplyWindowInsets(insets)
+        }
+
         // Trips from the web version come over before the first screen shows
         val import = WebImport(velox) { ok ->
             engine.refreshTrips()
@@ -161,7 +166,18 @@ class MainActivity : ComponentActivity(), Phone {
                 View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
         }
     }
-    override fun onWindowFocusChanged(focus: Boolean) { super.onWindowFocusChanged(focus); if (focus) applyBars() }
+    override fun onWindowFocusChanged(focus: Boolean) { super.onWindowFocusChanged(focus); if (focus) { hideTries = 0; applyBars(); checkBars() } }
+    /** Android can lose the request to hide the bar while a window opens. Look at what is really there and ask again. */
+    private var hideTries = 0
+    private val hideAgain = Runnable {
+        if (Build.VERSION.SDK_INT >= 30 && hasWindowFocus() && hideTries < 6 && window.decorView.rootWindowInsets?.isVisible(WindowInsets.Type.statusBars()) == true) {
+            hideTries++
+            window.insetsController?.show(WindowInsets.Type.statusBars())
+            applyBars()
+            checkBars()
+        }
+    }
+    private fun checkBars() { window.decorView.removeCallbacks(hideAgain); window.decorView.postDelayed(hideAgain, 350) }
     /** Full brightness for the windshield, and one fixed direction, since a phone lying flat can't tell. */
     fun hudChanged(on: Boolean) {
         window.attributes = window.attributes.apply { screenBrightness = if (on) 1f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE }
