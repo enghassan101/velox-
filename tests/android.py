@@ -49,6 +49,8 @@ adb("shell", "wm", "dismiss-keyguard")
 
 # Gesture navigation, as on current phones
 adb("shell", "cmd", "overlay", "enable-exclusive", "--category", "com.android.internal.systemui.navbar.gestural")
+# Android's own one-time "Viewing full screen" message would cover HUD mode
+adb("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed")
 time.sleep(4)
 
 
@@ -116,8 +118,13 @@ shot("2-drive")
 assert in_front()
 print("\n".join(sorted({l.strip() for l in adb("shell", "dumpsys", "window").splitlines() if "type=navigationBars" in l})))
 adb("shell", "input", "swipe", "206", "847", "206", "400", "120")
-time.sleep(3)
-assert not in_front(), "One swipe up does not leave the app"
+deadline = time.monotonic() + 15  # the home screen can be slow to load, but it gets one swipe only
+while in_front() and time.monotonic() < deadline:
+    time.sleep(1)
+if in_front():
+    shot("stuck-after-swipe")
+    raise AssertionError("One swipe up does not leave the app")
+time.sleep(2)
 shot("3-status-bar-chip")
 print("\n".join(notification()))
 assert any("km/h" in line for line in notification()), "The notification does not show the speed"
