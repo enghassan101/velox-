@@ -74,8 +74,24 @@ def notification():
         r"pkg=com.hassanahmad|android.title=String \(\S+ km/h|[sS]hortCritical|PROMOTED", line)]
 
 
+def white(x, y):
+    """Whether a screen pixel is white. Raw screencap: a 16 byte header, then RGBA."""
+    raw = subprocess.run(["adb", "exec-out", "screencap"], capture_output=True, timeout=40, check=True).stdout
+    width = int.from_bytes(raw[:4], "little")
+    at = 16 + (y * width + x) * 4
+    return min(raw[at:at + 3]) > 240
+
+
+# Auto theme follows the phone, at launch and while the app is open
+adb("shell", "cmd", "uimode", "night", "no")
 launch()
 left, top, right, bottom = wait_for("Settings")
+time.sleep(3)
+shot("0-light")
+assert white(206, 700), "Auto stays dark on a light phone"
+adb("shell", "cmd", "uimode", "night", "yes")
+time.sleep(3)
+assert not white(206, 700), "Auto stays light after the phone turns dark"
 print("Settings button:", top, bottom)
 shot("1-idle")
 tap("Start")
@@ -100,11 +116,35 @@ adb("shell", "wm", "dismiss-keyguard")
 launch()
 wait_for("0.19")
 
+# HUD turns the screen sideways; back returns to the dial
+tap("HUD mode")
+wait_for("HUD speed")
+drive(10, 10)
+shot("6-hud")
+adb("shell", "input", "keyevent", "KEYCODE_BACK")
+wait_for("Hold to stop")
+
+# Without the overlay permission, Float is a small window that opens on leaving the app
+pinned = lambda: re.search(r"[mM]ode=pinned", adb("shell", "dumpsys", "activity", "activities"))
+tap("Settings")
+tap("Float")
+wait_for("In a small window")
+adb("shell", "input", "keyevent", "KEYCODE_BACK")
+adb("shell", "input", "keyevent", "KEYCODE_HOME")
+drive(10, 11)
+shot("7-small-window")
+assert pinned(), "No small window"
+launch()
+wait_for("Hold to stop")
+assert not pinned()
+
 # The floating pill shows over other apps only, and tapping it opens Velox
 adb("shell", "appops", "set", package, "SYSTEM_ALERT_WINDOW", "allow")
 pill = lambda: "Velox speed" in adb("shell", "dumpsys", "window", "windows")
+adb("shell", "input", "keyevent", "KEYCODE_HOME")
+time.sleep(2)
+launch()
 tap("Settings")
-tap("Float")
 wait_for("Over other apps")
 shot("4-settings")
 assert not pill()
@@ -130,8 +170,8 @@ wait_for("Last trip")
 # A trip cut short by the app being killed is saved on the next launch
 tap("Start")
 wait_for("Hold to stop")
-drive(11, 18)
+drive(12, 19)
 adb("shell", "am", "force-stop", package)
 launch()
 wait_for("cut short")
-print("Verified cold launch, live fixes, background recording, status bar speed, floating speed, trip save, back and recovery on Android.")
+print("Verified cold launch, auto theme, live fixes, HUD, small window, background recording, status bar speed, floating speed, trip save, back and recovery on Android.")

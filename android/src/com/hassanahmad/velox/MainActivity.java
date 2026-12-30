@@ -3,8 +3,11 @@ package com.hassanahmad.velox;
 import android.Manifest;
 import android.app.Activity;
 import android.app.NotificationManager;
+import android.app.PictureInPictureParams;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.location.GnssStatus;
 import android.location.LocationManager;
@@ -17,13 +20,16 @@ import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
 import android.provider.Settings;
+import android.util.Rational;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -48,6 +54,8 @@ public final class MainActivity extends Activity {
     private String pendingFile;
     private volatile String insets = "";
     private WebView web;
+    private boolean webGone;
+    private boolean wantPip;
     private String pendingOrigin;
     private GeolocationPermissions.Callback pendingCallback;
     private LocationManager locations;
@@ -58,7 +66,8 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         web = new WebView(this);
-        web.setBackgroundColor(Color.BLACK);
+        String theme = getPreferences(MODE_PRIVATE).getString("theme", "system");
+        web.setBackgroundColor("light".equals(theme) || ("system".equals(theme) && !night()) ? Color.WHITE : Color.BLACK);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
         web.getSettings().setGeolocationEnabled(true);
@@ -77,6 +86,15 @@ public final class MainActivity extends Activity {
                     } catch (IOException ignored) { }
                 }
                 return new WebResourceResponse("text/plain", "UTF-8", 404, "Missing", null, new ByteArrayInputStream(new byte[0]));
+            }
+            /** The system can kill the page's process to free memory. Reload it: the service has kept recording. */
+            @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                TripService.onFix = null;
+                webGone = true;
+                if (view.getParent() != null) ((ViewGroup) view.getParent()).removeView(view);
+                view.destroy();
+                recreate();
+                return true;
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
@@ -127,9 +145,40 @@ public final class MainActivity extends Activity {
     }
     /** Back closes the open page or sheet first; on the drive screen it leaves the app running. */
     private void goBack() {
-        web.evaluateJavascript("!!(window.veloxBack && veloxBack())", handled -> { if (!"true".equals(handled)) moveTaskToBack(true); });
+        web.evaluateJavascript("!!(window.veloxBack && veloxBack())", handled -> {
+            if (!"true".equals(handled) && !(wantPip && enterPip())) moveTaskToBack(true);
+        });
     }
-    private void pull() { web.evaluateJavascript("window.veloxPull && veloxPull()", null); }
+
+    private boolean night() {
+        return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+    }
+    @Override public void onConfigurationChanged(Configuration config) {
+        super.onConfigurationChanged(config);
+        if (!webGone) web.evaluateJavascript("window.veloxTheme && veloxTheme()", null);
+    }
+
+    /* Picture in picture keeps the speed over other apps without a special permission. */
+    private PictureInPictureParams pipParams() {
+        PictureInPictureParams.Builder b = new PictureInPictureParams.Builder().setAspectRatio(new Rational(2, 1));
+        if (Build.VERSION.SDK_INT >= 31) b.setAutoEnterEnabled(wantPip).setSeamlessResizeEnabled(false);
+        return b.build();
+    }
+    private boolean enterPip() {
+        try { return enterPictureInPictureMode(pipParams()); } catch (RuntimeException e) { return false; }
+    }
+    @Override protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        if (wantPip && Build.VERSION.SDK_INT < 31) enterPip(); // newer versions enter on their own
+    }
+    @Override public void onPictureInPictureModeChanged(boolean on, Configuration config) {
+        super.onPictureInPictureModeChanged(on, config);
+        if (!webGone) web.evaluateJavascript("window.veloxPip && veloxPip(" + on + ")", null);
+    }
+    private void open(Intent intent) {
+        try { startActivity(intent); } catch (RuntimeException e) { toast("This phone has no such settings page"); }
+    }
+    private void pull() { if (!webGone) web.evaluateJavascript("window.veloxPull && veloxPull()", null); }
 
     private void hideSystemBars() {
         if (Build.VERSION.SDK_INT >= 30) {
@@ -290,12 +339,40 @@ public final class MainActivity extends Activity {
             return "ok";
         }
         @JavascriptInterface public String insets() { return insets; }
+        @JavascriptInterface public boolean isNight() { return night(); }
+        /** Remembers the choice for the next launch, and keeps swiped-in system bars readable. */
+        @JavascriptInterface public void setTheme(String choice, boolean light) {
+            runOnUiThread(() -> {
+                getPreferences(MODE_PRIVATE).edit().putString("theme", choice).apply();
+                if (webGone) return;
+                web.setBackgroundColor(light ? Color.WHITE : Color.BLACK);
+                WindowInsetsController c = Build.VERSION.SDK_INT >= 30 ? getWindow().getInsetsController() : null;
+                int bars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                if (c != null) c.setSystemBarsAppearance(light ? bars : 0, bars);
+            });
+        }
+        @JavascriptInterface public void autoPip(boolean on) {
+            runOnUiThread(() -> {
+                wantPip = on;
+                try { setPictureInPictureParams(pipParams()); } catch (RuntimeException ignored) { }
+            });
+        }
+        /** Full brightness for the windshield, and one fixed direction, since a phone lying flat can't tell. */
+        @JavascriptInterface public void hud(boolean on) {
+            runOnUiThread(() -> {
+                WindowManager.LayoutParams lp = getWindow().getAttributes();
+                lp.screenBrightness = on ? 1f : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+                getWindow().setAttributes(lp);
+                setRequestedOrientation(on ? ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+            });
+        }
         @JavascriptInterface public void setPin(String mode, String unit, double perMs, double limitMs) {
             runOnUiThread(() -> TripService.setPin(mode, unit, perMs, limitMs));
         }
-        /** Whether a way of pinning the speed works now: "ok", "ask" (askPin opens the setting) or "unsupported". */
+        /** Whether a way of pinning the speed works now: "ok", "pip" (small window instead), "ask" (askPin opens the setting) or "unsupported". */
         @JavascriptInterface public String pinState(String mode) {
-            if ("float".equals(mode)) return Settings.canDrawOverlays(MainActivity.this) ? "ok" : "ask";
+            if ("float".equals(mode)) return Settings.canDrawOverlays(MainActivity.this) ? "ok"
+                : getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) ? "pip" : "ask";
             if (Build.VERSION.SDK_INT < 36) return "unsupported";
             NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
             return nm.areNotificationsEnabled() && nm.canPostPromotedNotifications() ? "ok" : "ask";
@@ -309,7 +386,7 @@ public final class MainActivity extends Activity {
                         ? Settings.ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS : Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                         .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
                 try { startActivity(ask); }
-                catch (RuntimeException e) { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app)); }
+                catch (RuntimeException e) { open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app)); }
             });
         }
         @JavascriptInterface public void stopRecording() { stopService(new Intent(MainActivity.this, TripService.class)); }
@@ -334,10 +411,10 @@ public final class MainActivity extends Activity {
                 || locations.isProviderEnabled(LocationManager.NETWORK_PROVIDER);
         }
         @JavascriptInterface public void openLocationSettings() {
-            runOnUiThread(() -> startActivity(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)));
+            runOnUiThread(() -> open(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)));
         }
         @JavascriptInterface public void openAppSettings() {
-            runOnUiThread(() -> startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            runOnUiThread(() -> open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                 Uri.parse("package:" + getPackageName()))));
         }
         @JavascriptInterface public void keepAwake(boolean on) {
@@ -397,8 +474,10 @@ public final class MainActivity extends Activity {
         goBack();
     }
     @Override protected void onDestroy() {
-        web.removeJavascriptInterface("VeloxAndroid");
-        web.destroy();
+        if (!webGone) {
+            web.removeJavascriptInterface("VeloxAndroid");
+            web.destroy();
+        }
         super.onDestroy();
     }
 }

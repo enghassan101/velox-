@@ -226,7 +226,72 @@ with sync_playwright() as playwright:
             return document.documentElement.scrollWidth > innerWidth ? 'scrolls sideways' : box('#meter').width < 200 ? 'tiny dial' : '';
         }""")
         assert not problem, (width, height, problem)
+    # The header keeps its place with the longest status in the widest font
+    page.set_viewport_size({"width": 360, "height": 780})
+    page.evaluate("document.getElementById('status-text').textContent = 'Signal lost'")
+    fit = page.evaluate("[document.querySelector('.top').scrollWidth - document.querySelector('.top').clientWidth, document.getElementById('status-text').scrollWidth - document.getElementById('status-text').clientWidth]")
+    assert max(fit) <= 1, fit
+
+    # HUD: mirrored speed that fits the screen, controls on tap, back leaves it
+    page.locator("#open-hud").click()
+    for width, height in [(360, 780), (780, 360), (568, 320)]:
+        page.set_viewport_size({"width": width, "height": height})
+        send(page, 31.5, 74.0, 60)
+        page.clock.run_for(1500)
+        assert page.locator("#hud-n").text_content() == "216"
+        assert page.locator("#hud-u").text_content() == "km/h"
+        assert "matrix(1, 0, 0, -1" in page.locator("#hud-tap").evaluate("e => getComputedStyle(e).transform")
+        for part in ("#hud-n", "#hud-u"):
+            r = page.locator(part).bounding_box()
+            assert r["x"] >= 0 and r["y"] >= 0 and r["x"] + r["width"] <= width and r["y"] + r["height"] <= height, (part, r)
+    page.clock.run_for(6000)
+    assert "bar" not in page.locator("#hud").get_attribute("class").split()
+    page.locator("#hud-tap").click(position={"x": 20, "y": 20})
+    time.sleep(0.4)
+    page.locator("#hud-mirror").click()
+    assert "mirror" not in page.locator("#hud").get_attribute("class").split()
+    page.locator("#hud-exit").click()
+    until(page, "!document.querySelector('.hud.open') && !document.getElementById('app').inert")
     assert not outside, outside
+    assert not errors, errors
+    context.close()
+
+    # Inside the Android app: Auto follows the phone, and Float works without the overlay permission
+    context = browser.new_context(viewport={"width": 412, "height": 850}, color_scheme="dark", service_workers="block")
+    page = context.new_page()
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.add_init_script(FAKE_GPS)
+    page.add_init_script("""window.phone = {night: false, float: 'pip', pip: null, hud: null};
+        window.VeloxAndroid = {isNight: () => phone.night, setTheme() {}, setPin() {}, askPin() {}, openAppSettings() {},
+            pinState: m => m === 'float' ? phone.float : 'ok', autoPip: on => { phone.pip = on; }, hud: on => { phone.hud = on; }};""")
+    page.clock.install()
+    page.goto(url)
+    assert page.locator("html").get_attribute("data-theme") == "light"
+    page.evaluate("phone.night = true; veloxTheme()")
+    assert page.locator("html").get_attribute("data-theme") == "dark"
+    # Start works while the logo is still sweeping
+    page.clock.run_for(300)
+    assert "intro" in page.locator("#meter").get_attribute("class")
+    page.locator("#go").click()
+    page.clock.run_for(3000)
+    assert page.locator("#meter").get_attribute("class").split() == ["meter", "live"]
+    page.locator("#open-settings").click()
+    page.locator('[data-setting="pin"] [data-v="float"]').click()
+    assert page.evaluate("phone.pip") is True
+    assert page.locator("#pin-hint").text_content() == "In a small window"
+    page.locator("#pill-setup").click()
+    page.clock.run_for(600)
+    page.evaluate("veloxBack()")
+    assert "open" in page.locator("#scrim").get_attribute("class").split()
+    page.evaluate("phone.float = 'ok'; document.dispatchEvent(new Event('visibilitychange'))")
+    assert page.evaluate("phone.pip") is False and not page.locator("#pill-row").is_visible()
+    page.evaluate("veloxBack()")
+    page.evaluate("document.getElementById('open-hud').click()")
+    assert page.evaluate("phone.hud") is True
+    page.evaluate("veloxBack()")
+    assert page.evaluate("phone.hud") is False
+    page.evaluate("veloxPip(true)")
+    assert page.locator("#pip-n").is_visible()
     assert not errors, errors
     context.close()
 
@@ -241,4 +306,4 @@ with sync_playwright() as playwright:
     assert page.locator("#go").text_content() == "Start"
     browser.close()
 server.shutdown()
-print("Speed, units, GPS panel, signal loss, auto pause, trip save, GPX, rename, delete, recovery, denial, settings, layout and offline passed.")
+print("Speed, units, GPS panel, signal loss, auto pause, trip save, GPX, rename, delete, recovery, denial, settings, layout, HUD, app theme, small window and offline passed.")

@@ -40,8 +40,12 @@ The APK bundles the web app, so it works offline from the first launch. It uses 
 The Android app can keep the current speed in sight when you leave Velox during a trip. Choose how in Settings:
 
 - **Bar**: a live chip in the status bar (Android 16 or later). Android decides where it sits and when it shrinks to an icon.
-- **Float**: a small pill over other apps. Drag it anywhere, tap it to come back. It turns red above the speed alert and needs the *display over other apps* permission.
+- **Float**: a small picture in picture window over other apps, no permission needed. For an even smaller pill, tap **Set up** in Settings: Android locks the *display over other apps* permission for apps installed outside the Play Store until you choose **App info > ⋮ > Allow restricted settings**. The pill can be dragged anywhere, turns red above the speed alert and opens Velox when tapped.
 - **Off**: only the recording notification.
+
+## HUD
+
+Tap **HUD** beside the dial during a trip and lay the phone flat under the windshield, screen up. The speed is mirrored, so the reflection reads the right way round. If it looks upside down, turn the phone around. The Android app adds full brightness and keeps the screen sideways. It works best at night. Tap the screen for controls, or go back to leave.
 
 ## Trips
 
@@ -54,7 +58,7 @@ The Android app can keep the current speed in sight when you leave Velox during 
 ## Design
 
 - A black and white instrument with one signal orange hand. Orange only marks what is live or active, red is kept for the speed alert, and routes run from grey (slow) to orange (fast).
-- Two themes: dark (`#000000`, true black for OLED) and white (`#FFFFFF`), or follow the phone.
+- Two themes: dark (`#000000`, true black for OLED) and white (`#FFFFFF`), or Auto, which follows the phone.
 - Type: Barlow Condensed for text (or the system font, in Settings) and Bebas Neue for numbers. Live numbers and the logo are slanted.
 - Turn the phone sideways for a two column layout that suits a car mount.
 - Tap the GPS status for accuracy, fix rate, altitude and position. The Android app adds satellites used and seen, signal strength and constellations. When location is off or blocked, it opens the right settings.

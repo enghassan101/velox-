@@ -1,0 +1,7 @@
+<resources>
+    <!-- Follows the phone, so the launch screen matches the app -->
+    <style name="Velox" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/window</item>
+    </style>
+    <color name="window">#000000</color>
+</resources>

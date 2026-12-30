@@ -25,7 +25,8 @@
     var t = 'system', font = 'velox';
     try { t = localStorage.getItem('velox-theme') || 'system'; font = localStorage.getItem('velox-font') === 'system' ? 'system' : 'velox'; } catch (e) {}
     document.documentElement.setAttribute('data-font', font);
-    if (t === 'system') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    var app = window.VeloxAndroid;
+    if (t === 'system') t = (app && app.isNight ? !app.isNight() : matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', t);
   })();
 </script>
@@ -56,6 +57,7 @@
   --text:#F6F5F2; --text-2:#A6A5A0; --text-3:#85847F;
   --accent:#FF6A2B; --ok:#5CD6A0; --warn:#E8B85A; --bad:#FF3049;
   --track:#232321; --scrim:rgba(0,0,0,.72);
+  --disc:linear-gradient(180deg,#242422,#111110); --edge:inset 0 0 0 1px rgba(255,255,255,.09),inset 0 1px 0 rgba(255,255,255,.16),0 6px 16px rgba(0,0,0,.5);
   --r0:#66625F; --r1:#8F6A5A; --r2:#B96C4B; --r3:#DE6C3B; --r4:#FF6A2B;
   color-scheme:dark;
 }
@@ -65,6 +67,7 @@
   --text:#0C0C0B; --text-2:#5A5955; --text-3:#6C6B66;
   --accent:#EB4E0C; --ok:#12875A; --warn:#A87308; --bad:#D3122C;
   --track:#E6E5E1; --scrim:rgba(12,12,11,.34);
+  --disc:linear-gradient(180deg,#FFFFFF,#F1F0ED); --edge:inset 0 0 0 1px rgba(12,12,11,.09),inset 0 1px 0 #FFFFFF,0 5px 14px rgba(12,12,11,.09);
   --r0:#A5A19C; --r1:#B98F7C; --r2:#CB7A58; --r3:#DC6432; --r4:#EB4E0C;
   color-scheme:light;
 }
@@ -94,22 +97,28 @@ button{font:inherit;color:inherit;letter-spacing:inherit;background:none;border:
   padding:calc(var(--in-top) + 12px) calc(var(--in-right) + 20px) calc(var(--in-bottom) + 10px) calc(var(--in-left) + 20px);
 }
 .top{grid-area:top;display:flex;align-items:center;justify-content:space-between;height:48px}
-.brand{display:flex;align-items:center;gap:9px;font-family:var(--num);font-size:26px;letter-spacing:.06em}
+.brand{flex:none;display:flex;align-items:center;gap:9px;font-family:var(--num);font-size:26px;letter-spacing:.06em}
 .brand-name{display:inline-block;transform:var(--slant);padding-top:3px}
-.top-right{display:flex;align-items:center;gap:2px;margin-right:-10px}
+.top-right{display:flex;align-items:center;gap:8px;min-width:0}
 .status{
-  display:flex;align-items:center;gap:8px;height:44px;padding:0 10px;border-radius:999px;white-space:nowrap;
-  font-size:14px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--text-2);transition:transform .3s var(--spring);
+  display:flex;align-items:center;gap:8px;height:44px;min-width:0;padding:0 14px 0 13px;border-radius:999px;white-space:nowrap;background:var(--disc);box-shadow:var(--edge);
+  font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--text);transition:transform .3s var(--spring);
 }
-.status:active,.icon-btn:active{transform:scale(.92)}
-.status i{width:8px;height:8px;border-radius:50%;background:var(--text-3);position:relative;transition:background .4s var(--ease)}
-.status i::after{content:'';position:absolute;inset:-4px;border-radius:50%;border:1.5px solid currentColor;opacity:0}
-.status[data-state="search"] i,.status[data-state="weak"] i{background:var(--warn);color:var(--warn)}
-.status[data-state="lock"] i{background:var(--ok);color:var(--ok)}
-.status[data-state="error"] i{background:var(--bad)}
-.status[data-state="search"] i::after{animation:ping 1.6s var(--ease) infinite}
-@keyframes ping{0%{transform:scale(.5);opacity:.9}100%{transform:scale(2);opacity:0}}
-.icon-btn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--text);transition:transform .3s var(--spring);flex:none}
+.status span{overflow:hidden;text-overflow:ellipsis}
+.status[data-state="idle"]{color:var(--text-2)}
+.status:active,.icon-btn:active,.hud-btn:active{transform:scale(.92)}
+/* Signal bars: more bars, tighter fix */
+.bars{display:flex;align-items:flex-end;gap:2px;height:13px;flex:none}
+.bars b{width:3px;height:4px;border-radius:1px;background:currentColor;opacity:.25;transition:opacity .4s var(--ease)}
+.bars b:nth-child(2){height:7px}.bars b:nth-child(3){height:10px}.bars b:nth-child(4){height:13px}
+.status[data-bars="1"] b:nth-child(-n+1),.status[data-bars="2"] b:nth-child(-n+2),.status[data-bars="3"] b:nth-child(-n+3),.status[data-bars="4"] b{opacity:1}
+.status[data-state="weak"] .bars{color:var(--warn)}
+.status[data-state="error"] .bars{color:var(--bad)}
+.status[data-state="search"] b{animation:scan 1.4s ease-in-out infinite}
+.status[data-state="search"] b:nth-child(2){animation-delay:.15s}.status[data-state="search"] b:nth-child(3){animation-delay:.3s}.status[data-state="search"] b:nth-child(4){animation-delay:.45s}
+@keyframes scan{0%,60%,100%{opacity:.25}25%{opacity:1}}
+.icon-btn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--text);background:var(--disc);box-shadow:var(--edge);transition:transform .3s var(--spring);flex:none}
+.icon-btn:focus-visible,.status:focus-visible,.hud-btn:focus-visible{border-radius:999px}
 
 /* ── Dial ───────────────────────────────────────────────── */
 .stage{grid-area:stage;container-type:size;display:grid;place-items:center;min-height:0}
@@ -154,6 +163,19 @@ button{font:inherit;color:inherit;letter-spacing:inherit;background:none;border:
 .heading svg{width:18px;height:18px;transition:transform .6s var(--ease)}
 body.over .speed{color:var(--bad)}
 body.over #fill{stroke:var(--bad)}
+/* HUD button, in the free corner beside the dial gap */
+.hud-btn{
+  position:absolute;right:0;bottom:0;width:min(46px,15.5cqw);aspect-ratio:1;border-radius:50%;background:var(--disc);box-shadow:var(--edge);
+  font-size:13px;font-weight:600;letter-spacing:.05em;opacity:0;visibility:hidden;transition:opacity .4s var(--ease),transform .3s var(--spring);
+}
+.meter.live .hud-btn{opacity:1;visibility:visible;transition-delay:.35s,0s}
+/* Start-up: the logo sweeps like a needle at ignition, then closes into the Start ring */
+#intro{opacity:0;transition:opacity .35s var(--ease)}
+.meter.intro #intro{opacity:1}
+.meter.intro #ring{stroke:var(--track)}
+.meter.intro .go{opacity:0}
+#intro path{fill:none;stroke:var(--text);stroke-width:13}
+#intro line{stroke:var(--accent);stroke-width:12;stroke-linecap:round}
 /* Minimal view: just the number */
 body.minimal .meter.live>svg{opacity:0;transform:scale(.94)}
 body.minimal .speed{font-size:62cqw}
@@ -210,7 +232,7 @@ body.paused .cta .time{color:var(--text-2)}
 .page.open{transform:none;visibility:visible;transition:transform .45s var(--ease),visibility 0s}
 .page:focus,.sheet:focus{outline:none}
 .page-in{max-width:520px;margin:0 auto}
-.page-top{display:flex;align-items:center;height:48px;margin-left:-12px}
+.page-top{display:flex;align-items:center;height:48px}
 .page h1{font-family:var(--num);font-weight:400;font-size:52px;letter-spacing:.03em;line-height:1;margin-top:10px}
 .sum{color:var(--text-2);font-size:17px;margin-top:4px}
 .month{margin:30px 0 8px}
@@ -258,6 +280,7 @@ body.paused .cta .time{color:var(--text-2)}
   transform:translate(-50%,105%);visibility:hidden;transition:transform .42s cubic-bezier(.2,.9,.25,1),visibility 0s .42s;
   background:var(--surface);border-radius:28px 28px 0 0;padding:10px 22px calc(var(--in-bottom) + 22px);
 }
+#pill-sheet{z-index:23}
 .sheet.open{transform:translate(-50%,0);visibility:visible;transition:transform .42s cubic-bezier(.2,.9,.25,1),visibility 0s}
 .grab{width:38px;height:4px;border-radius:4px;background:var(--line-2);margin:0 auto 12px}
 .sheet h2{font-family:var(--num);font-size:36px;font-weight:400;letter-spacing:.04em;line-height:1.1}
@@ -291,6 +314,36 @@ body.paused .cta .time{color:var(--text-2)}
 .gps-hint{font-size:15px;color:var(--text-2);margin-top:12px;min-height:18px}
 .gps-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:14px}
 
+/* ── HUD: the speed mirrored, to read as a reflection in the windshield ── */
+.hud{position:fixed;inset:0;z-index:40;background:#000;color:#fff;container-type:size;opacity:0;visibility:hidden;transition:opacity .3s var(--ease),visibility 0s .3s}
+.hud.open{opacity:1;visibility:visible;transition:opacity .3s var(--ease),visibility 0s}
+.hud:focus{outline:none}
+.hud-tap{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:min(26px,5cqh);cursor:default}
+.hud.mirror .hud-tap{transform:scaleY(-1)}
+.hud-n{font-family:var(--num);font-size:min(72cqw,100cqh);line-height:.74;letter-spacing:.01em}
+.hud-u{font-size:min(7cqw,30px);line-height:1;font-weight:600;letter-spacing:.14em;text-transform:uppercase;opacity:.75}
+body.over .hud-n,body.over .pip-n{color:#FF3049}
+.hud-bar{
+  position:absolute;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;
+  padding:16px 20px calc(var(--in-bottom) + 16px);background:rgba(0,0,0,.88);opacity:0;visibility:hidden;transition:opacity .3s var(--ease),visibility 0s .3s;
+}
+.hud.bar .hud-bar{opacity:1;visibility:visible;transition:opacity .3s var(--ease),visibility 0s}
+.hud-bar p{font-size:15px;color:#A6A5A0;margin:0 8px}
+.hud-bar .btn{box-shadow:inset 0 0 0 1px rgba(255,255,255,.24)}
+.hud-bar .solid{background:#F6F5F2;color:#0C0C0B}
+
+/* ── Picture in picture (Android): the speed in a small window ── */
+.pip-win{display:none;position:fixed;inset:0;z-index:60;background:var(--bg);container-type:size}
+body.pip .pip-win{display:block}
+.pip-in{height:100%;display:flex;align-items:baseline;justify-content:center;gap:4cqw;padding-top:16cqh}
+.pip-n{font-family:var(--num);font-size:min(46cqw,96cqh);line-height:.74}
+.pip-in span{font-size:12cqw;font-weight:600;color:var(--text-2)}
+
+.steps{margin:14px 0 0 1.2em;font-size:17px;line-height:1.4}
+.steps li{padding:6px 0 6px 4px}
+.steps li::marker{color:var(--accent);font-weight:600}
+.steps b{font-weight:600}
+
 /* ── Toast ──────────────────────────────────────────────── */
 .toast{
   position:fixed;z-index:9;left:50%;bottom:calc(var(--in-bottom) + 150px);transform:translate(-50%,16px);opacity:0;visibility:hidden;
@@ -301,16 +354,16 @@ body.paused .cta .time{color:var(--text-2)}
 body.tracking .toast{display:none}
 
 /* ── Start-up ───────────────────────────────────────────── */
-.brand svg{animation:logo-spin 1.1s var(--ease) both}
-.brand .arc{stroke-dasharray:1 1;animation:logo-draw .95s .3s var(--ease) both}
-.brand-name{clip-path:inset(-20% 100% -20% 0);animation:logo-name .75s .5s var(--ease) forwards}
-@keyframes logo-spin{from{transform:rotate(-300deg) scale(.35);opacity:0}to{transform:none;opacity:1}}
-@keyframes logo-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.brand .arc{stroke-dasharray:1 1}
+.brand svg{animation:logo-in .7s 1.2s var(--ease) both}
+.brand-name{clip-path:inset(-20% 100% -20% 0);animation:logo-name .8s 1.3s var(--ease) forwards}
+@keyframes logo-in{from{transform:scale(1.9);opacity:0}to{transform:none;opacity:1}}
 @keyframes logo-name{to{clip-path:inset(-20% -12% -20% 0)}}
 .brand.lock .arc{animation:logo-lock .9s var(--ease) both}
 @keyframes logo-lock{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
 
 /* ── Small and sideways screens ─────────────────────────── */
+@media (max-width:380px){.top-right{gap:6px}.status{padding:0 11px 0 10px;gap:7px}.brand{font-size:24px;gap:7px}}
 @media (max-width:340px){.brand-name{display:none}.cta{padding:0 16px;font-size:15px;letter-spacing:.03em}.cta .time{font-size:23px}.stat .num{font-size:38px}.seg button{padding:0 10px}}
 @media (max-height:720px) and (orientation:portrait){
   .stat{padding:8px 0 6px}.stat .num{font-size:34px}.cta{height:56px;margin-top:10px}.last{min-height:72px;padding:9px 4px}
@@ -331,17 +384,18 @@ body.tracking .toast{display:none}
     <div class="brand" aria-label="Velox">
       <svg width="24" height="24" viewBox="0 0 64 64" aria-hidden="true">
         <path d="M14.4 49.6A25 25 0 1 1 49.6 49.6" fill="none" stroke="currentColor" stroke-width="7" opacity=".22"/>
-        <path class="arc" pathLength="1" d="M14.4 49.6A25 25 0 0 1 32 7" fill="none" stroke="var(--accent)" stroke-width="7"/>
+        <path class="arc" pathLength="1" d="M14.4 49.6A25 25 0 0 1 49.6 14.4" fill="none" stroke="currentColor" stroke-width="7"/>
+        <path d="M43.5 20.5L54 10" stroke="var(--accent)" stroke-width="7" stroke-linecap="round"/>
       </svg>
       <span class="brand-name">Velox</span>
     </div>
     <div class="top-right">
-      <button class="status" id="status" data-state="idle" aria-haspopup="dialog"><i></i><span id="status-text">GPS off</span></button>
+      <button class="status" id="status" data-state="idle" aria-haspopup="dialog"><i class="bars" aria-hidden="true"><b></b><b></b><b></b><b></b></i><span id="status-text">GPS off</span></button>
       <button class="icon-btn" id="open-history" aria-label="Trips">
-        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="2.2"/><circle cx="18" cy="5" r="2.2"/><path d="M8.2 19H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.8"/></svg>
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="2.3"/><circle cx="18" cy="5" r="2.6" fill="currentColor" stroke="none"/><path d="M8.6 19H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h5.4"/></svg>
       </button>
       <button class="icon-btn" id="open-settings" aria-label="Settings">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3.5 6h9M19 6h1.5M3.5 12h1.5M11.5 12h9M3.5 18h9M19 18h1.5"/><g fill="currentColor" stroke="none"><circle cx="15.8" cy="6" r="2.5"/><circle cx="8.2" cy="12" r="2.5"/><circle cx="15.8" cy="18" r="2.5"/></g></svg>
       </button>
     </div>
   </header>
@@ -355,6 +409,7 @@ body.tracking .toast{display:none}
         <g id="labels" text-anchor="middle"></g>
         <line id="limit-mark" stroke-width="3"/>
         <line id="hand" stroke-width="4.5" stroke-linecap="round" x1="180" y1="38" x2="180" y2="2"/>
+        <g id="intro"><path id="intro-arc" pathLength="1000" stroke-dasharray="1000 1000" stroke-dashoffset="1000"/><line id="intro-hand" x1="180" y1="112" x2="180" y2="74"/></g>
       </svg>
       <button class="go" id="go" aria-label="Start tracking">Start</button>
       <div class="readout">
@@ -364,6 +419,7 @@ body.tracking .toast{display:none}
       <div class="heading" id="heading">
         <svg id="compass" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l6 17-6-4-6 4z" fill="currentColor"/></svg><span id="heading-text"></span>
       </div>
+      <button class="hud-btn" id="open-hud" aria-label="HUD mode">HUD</button>
     </div>
   </section>
 
@@ -446,6 +502,10 @@ body.tracking .toast{display:none}
       <button role="radio" data-v="float">Float</button>
     </div>
   </div>
+  <div class="row" id="pill-row" hidden>
+    <div class="row-l">Smaller pill<span>Needs an extra permission</span></div>
+    <button class="btn small" id="pill-setup">Set up</button>
+  </div>
   <h3 class="cap">Look</h3>
   <div class="row">
     <div class="row-l">Theme</div>
@@ -482,7 +542,7 @@ body.tracking .toast{display:none}
     <div class="row-l">Install app<span>Full screen, works offline</span></div>
     <button class="btn small solid" id="install-btn">Install</button>
   </div>
-  <p class="foot">Velox 4.0 · Trips stay on this device</p>
+  <p class="foot">Velox 4.1 · Trips stay on this device</p>
 </aside>
 
 <aside class="sheet" id="gps-sheet" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="gps-title" inert>
@@ -496,6 +556,31 @@ body.tracking .toast{display:none}
     <button class="btn small solid" id="gps-refresh">Refresh location</button>
   </div>
 </aside>
+
+<aside class="sheet" id="pill-sheet" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="pill-title" inert>
+  <div class="grab"></div>
+  <h2 id="pill-title">Smaller pill</h2>
+  <p class="gps-hint">Android locks this permission for apps from outside the Play Store. Only you can unlock it.</p>
+  <ol class="steps">
+    <li>Open <b>App info</b>, tap <b>⋮</b> at the top right, then <b>Allow restricted settings</b>.</li>
+    <li>Come back, open <b>Permission</b> and turn it on.</li>
+  </ol>
+  <p class="gps-hint">No ⋮ there? Open Permission once, close Android's message, then try step 1 again. Until then, Float uses a small window.</p>
+  <div class="gps-actions">
+    <button class="btn small" id="pill-info">App info</button>
+    <button class="btn small solid" id="pill-allow">Permission</button>
+  </div>
+</aside>
+
+<section class="hud" id="hud" tabindex="-1" role="dialog" aria-modal="true" aria-label="HUD" inert>
+  <button class="hud-tap" id="hud-tap" aria-label="HUD speed. Tap for controls"><span class="hud-n" id="hud-n">0</span><span class="hud-u" id="hud-u">km/h</span></button>
+  <div class="hud-bar">
+    <p>Lay the phone flat under the windshield, screen up</p>
+    <button class="btn small" id="hud-mirror" aria-pressed="true">Mirrored</button>
+    <button class="btn small solid" id="hud-exit">Exit</button>
+  </div>
+</section>
+<div class="pip-win" aria-hidden="true"><div class="pip-in"><b class="pip-n" id="pip-n">0</b><span id="pip-u">km/h</span></div></div>
 
 <script>
 'use strict';
@@ -630,7 +715,7 @@ let dbp = null;
 const db = () => dbp || (dbp = new Promise((ok, no) => {
   const r = indexedDB.open('velox', 1);
   r.onupgradeneeded = () => { r.result.createObjectStore('trips', { keyPath: 'id' }); r.result.createObjectStore('points', { keyPath: 'id' }); };
-  r.onsuccess = () => ok(r.result); r.onerror = () => { dbp = null; no(r.error); };
+  r.onsuccess = () => { r.result.onclose = () => { dbp = null; }; ok(r.result); }; r.onerror = () => { dbp = null; no(r.error); };
 }));
 async function tx(mode, fn) {
   const d = await db();
@@ -697,6 +782,7 @@ function radial(line, deg, r1, r2) {
 }
 
 let lastShown = -1, lastLit = -2;
+const fillEl = $('fill'), handEl = $('hand'), numbers = [$('speed'), $('hud-n'), $('pip-n')];
 function buildTicks() {
   $('fill').setAttribute('d', ringPath(R, 90));
   for (let i = 0; i <= 40; i++) {
@@ -728,11 +814,11 @@ function positionLimit() {
 }
 function render(val) {
   const f = frac(val), on = val > 0.15;
-  $('fill').setAttribute('stroke-dashoffset', (1000 * (1 - f)).toFixed(1));
-  $('fill').classList.toggle('on', on);
-  $('hand').setAttribute('transform', `rotate(${(A0 + f * SW).toFixed(2)} ${CX} ${CY})`);
+  fillEl.setAttribute('stroke-dashoffset', (1000 * (1 - f)).toFixed(1));
+  fillEl.classList.toggle('on', on);
+  handEl.setAttribute('transform', `rotate(${(A0 + f * SW).toFixed(2)} ${CX} ${CY})`);
   const shown = Math.round(val);
-  if (shown !== lastShown) { $('speed').textContent = shown; lastShown = shown; }
+  if (shown !== lastShown) { for (const n of numbers) n.textContent = shown; lastShown = shown; }
   const lit = on ? Math.floor(f * (UNITS[unit].marks.length - 1) + 1e-6) : -1;
   if (lit !== lastLit) {
     [...$('labels').children].forEach((t, i) => t.classList.toggle('on', i <= lit));
@@ -762,10 +848,31 @@ function morph(steps, done) {
   };
   morphRaf = requestAnimationFrame(tick);
 }
+/* Launch: the logo's needle sweeps to the end and settles at the logo pose, then the
+   arc closes into the Start ring. Start can be tapped at any moment. */
+let introRaf = null;
+function playIntro() {
+  if (reduceMotion || meterState !== 'idle') return;
+  const m = $('meter'), arc = $('intro-arc'), hand = $('intro-hand'), POSE = 2 / 3;
+  arc.setAttribute('d', ringPath(IDLE.r, 90));
+  ringNow = { r: IDLE.r, w: 13, gap: 90 }; setRing(IDLE.r, 13, 90);
+  m.classList.add('intro');
+  const t0 = performance.now();
+  const step = now => {
+    const t = Math.max(0, now - t0);
+    const f = t < 700 ? eInOut(t / 700) : lerp(1, POSE, eInOut(Math.min(1, (t - 700) / 480)));
+    arc.setAttribute('stroke-dashoffset', (1000 * (1 - f)).toFixed(1));
+    hand.setAttribute('transform', `rotate(${(A0 + f * SW).toFixed(2)} ${CX} ${CY})`);
+    if (t >= 1330) { endIntro(); morph([{ to: IDLE, ms: 520, ease: eInOut }], () => {}); return; }
+    introRaf = requestAnimationFrame(step);
+  };
+  step(t0);
+}
+function endIntro() { cancelAnimationFrame(introRaf); introRaf = null; $('meter').classList.remove('intro'); }
 function openDial() {
   clearTimeout(closeWait); closeWait = null;
   if (meterState === 'live' || meterState === 'opening') return;
-  meterState = 'opening';
+  meterState = 'opening'; endIntro();
   const m = $('meter');
   m.classList.remove('idle');
   morph([{ to: FULL, ms: 420, ease: eOut }, { to: OPEN, ms: 380, ease: eInOut }], () => {
@@ -825,7 +932,11 @@ function refreshStats() {
   setText('stat-dist', fmtDist(trip.dist)); setText('dist-unit', u.dist);
   setText('stat-alt', lastFix && lastFix.alt != null ? Math.round(u.altConv(lastFix.alt)) : '—'); setText('alt-unit', u.alt);
 }
-function setStatus(state, text) { $('status').dataset.state = state; setText('status-text', text); }
+function setStatus(state, text, bars) {
+  $('status').dataset.state = state; $('status').dataset.bars = bars || 0; setText('status-text', text);
+  // The HUD says so when the speed can't be trusted
+  setText('hud-u', state === 'lock' ? UNITS[unit].label : text);
+}
 function note(text, err) { setText('note', text || ''); $('note').classList.toggle('err', !!err); }
 function updateClock() {
   setText('cta-time', fmtClock(tripTime()));
@@ -851,7 +962,7 @@ function showFix(c, state) {
   if (lastAnyFixAt) { const gap = now - lastAnyFixAt; if (gap < 10000) fixGap = fixGap ? fixGap * 0.7 + gap * 0.3 : gap; }
   lastAnyFixAt = now; fixCount++;
   lastFix = { lat: c.latitude, lon: c.longitude, acc, alt: c.altitude, altAcc: c.altitudeAccuracy, heading: c.heading, at: now };
-  if (acc != null) setStatus(good && acc < 33 ? 'lock' : 'weak', (good ? 'GPS ±' : 'Weak ±') + Math.round(acc) + ' m');
+  if (acc != null) setStatus(good && acc < 33 ? 'lock' : 'weak', (good ? 'GPS ±' : 'Weak ±') + Math.round(acc) + ' m', acc <= 5 ? 4 : acc <= 10 ? 3 : acc <= 20 ? 2 : 1);
   if (!wasLocked && good) { wasLocked = true; const b = document.querySelector('.brand'); b.classList.remove('lock'); void b.offsetWidth; b.classList.add('lock'); haptic('lock'); }
   note(good ? '' : 'GPS is too vague to measure speed. Open sky helps.');
   // Too vague for speed or distance. The stale timer keeps running, so an old speed clears.
@@ -912,6 +1023,7 @@ function attachSource() {
 
 /* ── Tracking control ──────────────────────────────────── */
 let releaseTripLock = null;
+function startClock() { clearInterval(clockTimer); clockTimer = setInterval(updateClock, 1000); }
 function enterTracking(start) {
   clearTimeout(stopTimer); stopTimer = null;
   trip = newTrip(start);
@@ -921,7 +1033,7 @@ function enterTracking(start) {
   document.body.classList.add('tracking');
   setStatus('search', 'Searching'); note('');
   updateClock(); openDial(); requestWake();
-  clearInterval(clockTimer); clockTimer = setInterval(updateClock, 1000);
+  startClock(); syncPin();
   startLoop();
   // Held while this tab tracks, so another tab won't "recover" a trip that is still going
   if (navigator.locks) navigator.locks.request('velox-trip', { ifAvailable: true }, l => l && new Promise(ok => { releaseTripLock = ok; })).catch(() => {});
@@ -944,7 +1056,8 @@ async function stopTracking(silent) {
   if (wasNative) androidCall('stopRecording');
   clearTimeout(staleTimer); clearInterval(clockTimer);
   document.body.classList.remove('tracking', 'paused');
-  setHeading(null); checkLimit(0); startLoop(); releaseWake();
+  setHeading(null); checkLimit(0); startLoop(); releaseWake(); syncPin();
+  if (topLayer() === 'hud') back();
   if (!silent) { setStatus('idle', 'GPS off'); haptic('stop'); }
   // Let the hand fall back to zero, then fold the dial away
   stopTimer = setTimeout(() => { closeDial(); stopTimer = setTimeout(() => { stopLoop(); needleSpeed = 0; render(0); stopTimer = null; }, 1200); }, 700);
@@ -1019,37 +1132,52 @@ $('go').addEventListener('click', startTracking);
 /* ── Wake lock ─────────────────────────────────────────── */
 let wakeLock = null;
 async function requestWake() {
-  if (!flags.wake) return;
+  if (!flags.wake && topLayer() !== 'hud') return;
   if (A) { androidCall('keepAwake', 0, true); return; }
   if (!('wakeLock' in navigator) || wakeLock) return;
   try { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } catch (e) {}
 }
 function releaseWake() { androidCall('keepAwake', 0, false); if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; } }
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') { syncPin(); if (tracking) { requestWake(); window.veloxPull(); } }
-  else saveDraft();
+  if (document.visibilityState === 'visible') {
+    syncPin(); applyTheme();
+    if (topLayer() === 'pill-sheet' && androidCall('pinState', '', 'float') === 'ok') back();
+    if (tracking) { requestWake(); window.veloxPull(); startClock(); updateClock(); }
+  }
+  // Android's service records on its own, so the hidden page can rest
+  else { saveDraft(); if (native) clearInterval(clockTimer); }
 });
 
 /* ── Layers: pages and sheets, closed by back, swipe or Esc ─ */
 const layers = [];
+const topLayer = () => layers.length ? layers[layers.length - 1].id : '';
+// Only the top layer can be used; the scrim stays while any sheet is open
+function syncLayers() {
+  layers.forEach((l, i) => { $(l.id).inert = i < layers.length - 1; });
+  $('app').inert = layers.length > 0;
+  const sheets = layers.filter(l => $(l.id).classList.contains('sheet')).length;
+  $('scrim').classList.toggle('open', sheets > 0);
+  $('scrim').style.zIndex = sheets > 1 ? 22 : ''; // dims the sheet underneath too
+}
 let gpsTimer = null;
 function openLayer(id) {
   const e = $(id);
   if (layers.some(l => l.id === id)) return;
   layers.push({ id, focus: document.activeElement });
-  e.inert = false; e.scrollTop = 0; e.classList.add('open'); $('app').inert = true;
-  if (e.classList.contains('sheet')) $('scrim').classList.add('open');
+  e.scrollTop = 0; e.classList.add('open'); syncLayers();
   if (!A) history.pushState({ velox: layers.length }, '');
   setTimeout(() => e.focus({ preventScroll: true }), 50); haptic('open');
   if (id === 'gps-sheet') { refreshGps(); gpsTimer = setInterval(refreshGps, 1000); }
+  if (id === 'hud') setHud(true);
 }
 function closeTop() {
   const l = layers.pop(); if (!l) return;
   const e = $(l.id);
   haptic('close');
   e.classList.remove('open'); e.inert = true; e.style.transform = '';
-  $('scrim').classList.remove('open'); $('app').inert = layers.length > 0;
+  syncLayers();
   if (l.id === 'gps-sheet') { clearInterval(gpsTimer); gpsTimer = null; }
+  if (l.id === 'hud') setHud(false);
   if (l.focus && l.focus.isConnected) l.focus.focus({ preventScroll: true });
 }
 function back() { if (!layers.length) return false; if (A) closeTop(); else history.back(); return true; }
@@ -1239,7 +1367,8 @@ function setUnit(u, animate) {
   if (!UNITS[u]) return;
   const changed = u !== unit;
   unit = u; store.set('unit', u); syncSeg('unit', u);
-  setText('unit-label', UNITS[u].label);
+  setText('unit-label', UNITS[u].label); setText('pip-u', UNITS[u].label);
+  if ($('status').dataset.state === 'lock') setText('hud-u', UNITS[u].label);
   needleSpeed = UNITS[unit].conv(targetSpeedMS());
   lastShown = -1;
   render(needleSpeed); buildDial(animate && changed);
@@ -1265,11 +1394,13 @@ function applyView() { document.body.classList.toggle('minimal', viewMode === 'm
 function toggleView() { viewMode = viewMode === 'gauge' ? 'minimal' : 'gauge'; store.set('view', viewMode); applyView(); haptic('select'); }
 const mq = matchMedia('(prefers-color-scheme: light)');
 function applyTheme() {
-  const t = themePref === 'system' ? (mq.matches ? 'light' : 'dark') : themePref;
+  const light = A && A.isNight ? !androidCall('isNight', true) : mq.matches;
+  const t = themePref === 'system' ? (light ? 'light' : 'dark') : themePref;
   document.documentElement.setAttribute('data-theme', t);
   document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute('content', t === 'light' ? '#FFFFFF' : '#000000'));
-  syncSeg('theme', themePref);
+  syncSeg('theme', themePref); androidCall('setTheme', 0, themePref, t === 'light');
 }
+window.veloxTheme = applyTheme;
 mq.addEventListener('change', () => { if (themePref === 'system') applyTheme(); });
 function applyFont() { document.documentElement.setAttribute('data-font', fontPref); syncSeg('font', fontPref); }
 function syncSeg(name, val) { document.querySelectorAll(`[data-setting="${name}"] button`).forEach(b => b.setAttribute('aria-checked', b.dataset.v === val)); }
@@ -1298,7 +1429,7 @@ document.querySelectorAll('[data-setting]').forEach(seg => seg.addEventListener(
   const b = e.target.closest('button'); if (!b) return; haptic('select');
   const k = seg.dataset.setting, v = b.dataset.v;
   if (k === 'unit') { setUnit(v, true); return; }
-  if (k === 'pin') { pinMode = v; store.set('pin', v); syncPin(); if (v !== 'off' && androidCall('pinState', 'ok', v) === 'ask') androidCall('askPin', 0, v); return; }
+  if (k === 'pin') { pinMode = v; store.set('pin', v); syncPin(); if (v !== 'off' && androidCall('pinState', 'ok', v) === 'ask') { if (v === 'float') openLayer('pill-sheet'); else androidCall('askPin', 0, v); } return; }
   store.set(k, v);
   if (k === 'view') { viewMode = v; applyView(); }
   if (k === 'theme') { themePref = v; applyTheme(); }
@@ -1316,13 +1447,36 @@ function syncPin() {
   if (!A || !A.setPin) return;
   const chip = androidCall('pinState', 'unsupported', 'chip');
   if (!['off', 'chip', 'float'].includes(pinMode) || (pinMode === 'chip' && chip === 'unsupported')) pinMode = chip === 'unsupported' ? 'off' : 'chip';
-  const blocked = pinMode !== 'off' && androidCall('pinState', 'ok', pinMode) === 'ask';
+  const state = pinMode === 'off' ? 'ok' : androidCall('pinState', 'ok', pinMode), blocked = state === 'ask';
   $('pin-row').hidden = false; $('pin-chip').hidden = chip === 'unsupported';
   setText('pin-hint', blocked ? (pinMode === 'chip' ? 'Allow live notifications' : 'Allow display over apps')
-    : { off: 'When you leave Velox', chip: 'In the status bar', float: 'Over other apps' }[pinMode]);
+    : { off: 'When you leave Velox', chip: 'In the status bar', float: state === 'pip' ? 'In a small window' : 'Over other apps' }[pinMode]);
+  $('pill-row').hidden = pinMode !== 'float' || state === 'ok';
+  // Without the overlay permission, Float is a picture in picture window
+  androidCall('autoPip', 0, tracking && state === 'pip');
   syncSeg('pin', pinMode);
   androidCall('setPin', 0, pinMode, UNITS[unit].label, UNITS[unit].conv(1), limitMS);
 }
+
+$('pill-setup').addEventListener('click', () => openLayer('pill-sheet'));
+$('pill-info').addEventListener('click', () => androidCall('openAppSettings'));
+$('pill-allow').addEventListener('click', () => androidCall('askPin', 0, 'float'));
+window.veloxPip = on => { document.body.classList.toggle('pip', on); if (!on) syncPin(); };
+
+/* ── HUD ───────────────────────────────────────────────── */
+let hudMirror = store.get('mirror', '1') === '1', hudTimer = null;
+function showHudBar(ms) { $('hud').classList.add('bar'); clearTimeout(hudTimer); hudTimer = setTimeout(hideHudBar, ms); }
+function hideHudBar() { clearTimeout(hudTimer); $('hud').classList.remove('bar'); }
+function applyMirror() { $('hud').classList.toggle('mirror', hudMirror); $('hud-mirror').setAttribute('aria-pressed', hudMirror); setText('hud-mirror', hudMirror ? 'Mirrored' : 'Not mirrored'); }
+function setHud(on) {
+  androidCall('hud', 0, on); // full brightness, fixed sideways
+  if (on) { applyMirror(); showHudBar(6000); requestWake(); }
+  else { hideHudBar(); if (!flags.wake) releaseWake(); }
+}
+$('open-hud').addEventListener('click', () => openLayer('hud'));
+$('hud-tap').addEventListener('click', () => { if ($('hud').classList.contains('bar')) hideHudBar(); else showHudBar(5000); });
+$('hud-mirror').addEventListener('click', () => { hudMirror = !hudMirror; store.set('mirror', hudMirror ? '1' : '0'); applyMirror(); showHudBar(5000); haptic('select'); });
+$('hud-exit').addEventListener('click', back);
 
 /* ── GPS panel ─────────────────────────────────────────── */
 function locationOff() { return androidCall('locationEnabled', true) === false; }
@@ -1406,7 +1560,7 @@ window.veloxInsets = (...px) => ['top', 'right', 'bottom', 'left'].forEach((k, i
 const insets = androidCall('insets', ''); if (insets) window.veloxInsets(...insets.split(','));
 applyTheme(); applyView(); applyFont(); syncSwitches();
 setRing(IDLE.r, IDLE.w, IDLE.gap);
-buildTicks(); setUnit(unit, false);
+buildTicks(); setUnit(unit, false); playIntro();
 refreshLast(); recover().catch(() => {});
 }
 </script>
