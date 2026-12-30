@@ -114,6 +114,7 @@ drive(1, 3)
 assert recording(), adb("shell", "dumpsys", "activity", "services", package)
 shot("2-drive")
 assert in_front()
+print("\n".join(sorted({l.strip() for l in adb("shell", "dumpsys", "window").splitlines() if "type=navigationBars" in l})))
 adb("shell", "input", "swipe", "206", "847", "206", "400", "120")
 time.sleep(3)
 assert not in_front(), "One swipe up does not leave the app"

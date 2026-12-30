@@ -65,6 +65,9 @@ jobs:
           system_image="system-images;android-37.0;default;x86_64"
           "$sdk/sdkmanager" "platform-tools" "emulator" "$system_image"
           echo no | "$sdk/avdmanager" create avd --name velox-ci --package "$system_image" --path "$ANDROID_AVD_HOME/velox-ci.avd" --force
+          # On-screen navigation, as on current phones
+          sed -i '/^hw.mainKeys/d' "$ANDROID_AVD_HOME/velox-ci.avd/config.ini"
+          echo 'hw.mainKeys=no' >> "$ANDROID_AVD_HOME/velox-ci.avd/config.ini"
           find "$HOME" "$RUNNER_TEMP" -name "velox-ci.ini" 2>/dev/null || true
           "$ANDROID_HOME/emulator/emulator" -list-avds
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
