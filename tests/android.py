@@ -1,57 +1,88 @@
-"""Exercise the downloadable universal APK on a booted Android emulator."""
+"""Exercise the APK on a booted Android emulator: python3 tests/android.py drive|upgrade|looks"""
 import os
 import re
 import subprocess
+import sys
 import time
 import xml.etree.ElementTree as ET
 
-
-def adb(*args):
-    result = subprocess.run(["adb", *args], capture_output=True, text=True, timeout=40, check=True)
-    return result.stdout
+APK, OLD = "build/android/velox-universal.apk", "build/old/velox-universal.apk"
+package = "com.hassanahmad.velox.preview"
 
 
-def wait_for(label):
-    deadline = time.monotonic() + 80
-    labels = []
+def adb(*args, timeout=40):
+    return subprocess.run(["adb", *args], capture_output=True, text=True, timeout=timeout, check=True).stdout
+
+
+def nodes():
+    path = "/data/local/tmp/velox-window.xml"
+    adb("shell", "uiautomator", "dump", path)
+    found = []
+    for node in ET.fromstring(adb("shell", "cat", path)).iter("node"):
+        value = " | ".join(filter(None, [node.get("text"), node.get("content-desc")]))
+        if value:
+            found.append((value, [int(n) for n in re.findall(r"\d+", node.get("bounds"))]))
+    return found
+
+
+def wait_for(label, exact=False, seconds=60):
+    deadline = time.monotonic() + seconds
+    seen = []
     while time.monotonic() < deadline:
         try:
-            path = "/data/local/tmp/velox-window.xml"
-            adb("shell", "uiautomator", "dump", path)
-            nodes = ET.fromstring(adb("shell", "cat", path)).iter("node")
-            labels = []
-            for node in nodes:
-                value = node.get("text") or node.get("content-desc") or ""
-                labels.append(value)
-                if label.lower() in value.lower():
-                    return [int(n) for n in re.findall(r"\d+", node.get("bounds"))]
+            seen = nodes()
+            for value, bounds in seen:
+                if label.lower() in ([v.lower() for v in value.split(" | ")] if exact else value.lower()):
+                    return bounds
         except (ET.ParseError, subprocess.SubprocessError):
             pass
-        time.sleep(1)
-    raise AssertionError(f"Missing {label!r} on Android. Last screen: {labels}")
+        time.sleep(.5)
+    shot("missing")
+    raise AssertionError(f"Missing {label!r} on Android. Last screen: {[v for v, _ in seen]}\n{crashes()}")
 
 
-def tap(label):
-    left, top, right, bottom = wait_for(label)
-    adb("shell", "input", "tap", str((left + right) // 2), str((top + bottom) // 2))
+def crashes():
+    return adb("logcat", "-d", "-b", "crash", "-t", "60")
 
 
-package = "com.hassanahmad.velox.preview"
-adb("install", "--no-incremental", "-r", os.getenv("VELOX_APK", "build/android/velox-universal.apk"))
-adb("shell", "pm", "grant", package, "android.permission.ACCESS_COARSE_LOCATION")
-adb("shell", "pm", "grant", package, "android.permission.ACCESS_FINE_LOCATION")
-adb("shell", "pm", "grant", package, "android.permission.POST_NOTIFICATIONS")
-adb("shell", "wm", "size", "412x850")
-adb("shell", "wm", "density", "160")
-adb("shell", "input", "keyevent", "KEYCODE_WAKEUP")
-adb("shell", "wm", "dismiss-keyguard")
+def press(x, y):
+    adb("shell", "input", "tap", str(x), str(y))
 
 
-# Gesture navigation, as on current phones
-adb("shell", "cmd", "overlay", "enable-exclusive", "--category", "com.android.internal.systemui.navbar.gestural")
-# Android's own one-time "Viewing full screen" message would cover HUD mode
-adb("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed")
-time.sleep(4)
+def tap(label, exact=False):
+    left, top, right, bottom = wait_for(label, exact)
+    press((left + right) // 2, (top + bottom) // 2)
+
+
+def swipe(x1, y1, x2, y2, ms):
+    adb("shell", "input", "swipe", *map(str, (x1, y1, x2, y2, ms)))
+
+
+def scroll_to(label, exact=True):
+    """Scrolls a page down until the label stands clear of the edges."""
+    for _ in range(25):
+        for value, (_, top, _, bottom) in nodes():
+            if label.lower() in ([v.lower() for v in value.split(" | ")] if exact else value.lower()) and 60 < top and bottom < 700:
+                return
+        swipe(20, 620, 20, 380, 500)
+        time.sleep(.6)
+    shot("missing")
+    raise AssertionError(f"Cannot scroll to {label!r}")
+
+
+def back():
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    time.sleep(.8)
+
+
+def key(name):
+    adb("shell", "input", "keyevent", "KEYCODE_" + name)
+
+
+def install(apk):
+    adb("install", "--no-incremental", "-r", apk, timeout=120)
+    for permission in ("ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION", "POST_NOTIFICATIONS"):
+        adb("shell", "pm", "grant", package, "android.permission." + permission)
 
 
 def in_front():
@@ -59,7 +90,11 @@ def in_front():
 
 
 def launch():
-    adb("shell", "am", "start", "-W", "-n", package + "/com.hassanahmad.velox.MainActivity")
+    return adb("shell", "am", "start", "-W", "-n", package + "/com.hassanahmad.velox.MainActivity")
+
+
+def night(on):
+    adb("shell", "cmd", "uimode", "night", "yes" if on else "no")
 
 
 def drive(first, last):
@@ -79,121 +114,405 @@ def shot(name):
         subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=out, timeout=40, check=True)
 
 
+def pixel(x, y):
+    """Raw screencap: a 16 byte header, then RGBA."""
+    raw = subprocess.run(["adb", "exec-out", "screencap"], capture_output=True, timeout=40, check=True).stdout
+    at = 16 + (y * int.from_bytes(raw[:4], "little") + x) * 4
+    return tuple(raw[at:at + 3])
+
+
+def light():
+    return min(pixel(8, 700)) > 225  # the left edge, clear of cards
+
+
 def notification():
     dump = adb("shell", "dumpsys", "notification", "--noredact")
     return [line.strip() for line in dump.splitlines() if re.search(
         r"pkg=com.hassanahmad|android.title=String \(\S+ km/h|[sS]hortCritical|PROMOTED", line)]
 
 
-def white(x, y):
-    """Whether a screen pixel is white. Raw screencap: a 16 byte header, then RGBA."""
-    raw = subprocess.run(["adb", "exec-out", "screencap"], capture_output=True, timeout=40, check=True).stdout
-    width = int.from_bytes(raw[:4], "little")
-    at = 16 + (y * width + x) * 4
-    return min(raw[at:at + 3]) > 240
+def hold_to_stop():
+    left, top, right, bottom = wait_for("Hold to stop")
+    x, y = (left + right) // 2, (top + bottom) // 2
+    swipe(x, y, x, y, 1500)
 
 
-# Auto theme follows the phone, at launch and while the app is open
-adb("shell", "cmd", "uimode", "night", "no")
-launch()
-left, top, right, bottom = wait_for("Settings")
-time.sleep(3)
-shot("0-light")
-assert white(206, 600), "Auto stays dark on a light phone"
-adb("shell", "cmd", "uimode", "night", "yes")
-time.sleep(3)
-assert not white(206, 600), "Auto stays light after the phone turns dark"
-print("Settings button:", top, bottom)
-shot("1-idle")
-tap("Start")
-wait_for("Hold to stop")
-for _ in range(3):
-    drive(0, 0)
-wait_for("GPS ±")
-drive(1, 3)
+def record(first, last):
+    tap("Start", True)
+    wait_for("Hold to stop")
+    for _ in range(3):
+        drive(first, first)
+    wait_for("GPS ±")
+    drive(first + 1, last)
 
-# The trip keeps recording while another app is in front and the screen is off
-assert recording(), adb("shell", "dumpsys", "activity", "services", package)
-shot("2-drive")
-assert in_front()
-print("\n".join(sorted({l.strip() for l in adb("shell", "dumpsys", "window").splitlines() if "type=navigationBars" in l})))
-adb("shell", "input", "swipe", "206", "847", "206", "400", "120")
-deadline = time.monotonic() + 15  # the home screen can be slow to load, but it gets one swipe only
-while in_front() and time.monotonic() < deadline:
+
+def prepare():
+    adb("shell", "wm", "size", "412x850")
+    adb("shell", "wm", "density", "160")
+    key("WAKEUP")
+    adb("shell", "wm", "dismiss-keyguard")
+    # Gesture navigation, as on current phones
+    adb("shell", "cmd", "overlay", "enable-exclusive", "--category", "com.android.internal.systemui.navbar.gestural")
+    # Android's own one-time "Viewing full screen" message would cover HUD mode
+    adb("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed")
+    time.sleep(4)
+
+
+def suite_drive():
+    install(APK)
+    # Theme System follows the phone: at launch, while open, and when it changed in the background
+    night(False)
+    print(launch())
+    wait_for("Settings")
+    time.sleep(3)
+    shot("0-light")
+    assert light(), "System stays dark on a light phone"
+    night(True)
+    time.sleep(3)
+    assert not light(), "System stays light after the phone turns dark"
+    key("HOME")
+    night(False)
+    time.sleep(2)
+    launch()
+    time.sleep(2)
+    assert light(), "System missed a change made in the background"
+    night(True)
+    time.sleep(2)
+    shot("1-idle")
+    record(0, 3)
+
+    # The trip keeps recording while another app is in front and the screen is off
+    assert recording(), adb("shell", "dumpsys", "activity", "services", package)
+    shot("2-drive")
+    assert in_front()
+    swipe(206, 847, 206, 400, 120)
+    deadline = time.monotonic() + 15  # the home screen can be slow to load, but it gets one swipe only
+    while in_front() and time.monotonic() < deadline:
+        time.sleep(1)
+    if in_front():
+        shot("stuck-after-swipe")
+        raise AssertionError("One swipe up does not leave the app")
+    time.sleep(2)
+    shot("3-status-bar-chip")
+    print("\n".join(notification()))
+    assert any("km/h" in line for line in notification()), "The notification does not show the speed"
+    key("SLEEP")
+    drive(4, 10)
+    key("WAKEUP")
+    adb("shell", "wm", "dismiss-keyguard")
+    launch()
+    wait_for("0.19")
+
+    # GPS details
+    tap("GPS ±")
+    wait_for("Update rate")
+    time.sleep(2)
+    shot("4-gps")
+    back()
+
+    # HUD turns the screen sideways; back returns to the dial
+    tap("HUD mode")
+    wait_for("HUD speed")
+    drive(10, 10)
+    shot("6-hud")
+    back()
+    wait_for("Hold to stop")
+
+    # Without the overlay permission, Float is a small window that opens on leaving the app
+    pinned = lambda: re.search(r"[mM]ode=pinned", adb("shell", "dumpsys", "activity", "activities"))
+    tap("Settings")
+    scroll_to("Float")
+    tap("Float", True)
+    wait_for("In a small window")
+    back()
+    key("HOME")
+    drive(10, 11)
+    shot("7-small-window")
+    assert pinned(), "No small window"
+    launch()
+    wait_for("Hold to stop")
+    assert not pinned()
+
+    # The floating pill shows over other apps only, and tapping it opens Velox
+    adb("shell", "appops", "set", package, "SYSTEM_ALERT_WINDOW", "allow")
+    pill = lambda: "Velox speed" in adb("shell", "dumpsys", "window", "windows")
+    key("HOME")
+    time.sleep(2)
+    launch()
+    tap("Settings")
+    scroll_to("Float")
+    wait_for("Over other apps")
+    assert not pill()
+    back()
+    key("HOME")
+    drive(10, 10)
+    assert pill(), "No floating speed"
+    shot("5-floating-speed")
+    # uiautomator leaves overlay windows out, so tap where the pill starts: centred under the 24 px status bar
+    press(206, 44)
+    wait_for("Hold to stop")
+    assert not pill()
+
+    # Hold to stop saves the trip, opens it and ends the service; back closes the page
+    hold_to_stop()
+    wait_for("Total")
+    assert not recording()
     time.sleep(1)
-if in_front():
-    shot("stuck-after-swipe")
-    raise AssertionError("One swipe up does not leave the app")
-time.sleep(2)
-shot("3-status-bar-chip")
-print("\n".join(notification()))
-assert any("km/h" in line for line in notification()), "The notification does not show the speed"
-adb("shell", "input", "keyevent", "KEYCODE_SLEEP")
-drive(4, 10)
-adb("shell", "input", "keyevent", "KEYCODE_WAKEUP")
-adb("shell", "wm", "dismiss-keyguard")
-launch()
-wait_for("0.19")
+    shot("8-trip")
+    back()
+    wait_for("Last trip")
 
-# HUD turns the screen sideways; back returns to the dial
-tap("HUD mode")
-wait_for("HUD speed")
-drive(10, 10)
-shot("6-hud")
-adb("shell", "input", "keyevent", "KEYCODE_BACK")
-wait_for("Hold to stop")
+    # A new name stays, also after a restart
+    tap("Trips")
+    time.sleep(1)
+    shot("9-trips")
+    tap(" trip")
+    left, top, right, bottom = wait_for("Tap to rename")
+    press(right - 10, (top + bottom) // 2)
+    time.sleep(1)
+    adb("shell", "input", "text", "X9")
+    key("ENTER")
+    time.sleep(1)
+    adb("shell", "am", "force-stop", package)
+    launch()
+    wait_for("X9")
 
-# Without the overlay permission, Float is a small window that opens on leaving the app
-pinned = lambda: re.search(r"[mM]ode=pinned", adb("shell", "dumpsys", "activity", "activities"))
-tap("Settings")
-tap("Float")
-wait_for("In a small window")
-adb("shell", "input", "keyevent", "KEYCODE_BACK")
-adb("shell", "input", "keyevent", "KEYCODE_HOME")
-drive(10, 11)
-shot("7-small-window")
-assert pinned(), "No small window"
-launch()
-wait_for("Hold to stop")
-assert not pinned()
+    # A trip cut short by the app being killed is saved on the next launch
+    record(12, 19)
+    adb("shell", "am", "force-stop", package)
+    launch()
+    wait_for("cut short")
+    tap("Trips")
+    wait_for("2 trips")
 
-# The floating pill shows over other apps only, and tapping it opens Velox
-adb("shell", "appops", "set", package, "SYSTEM_ALERT_WINDOW", "allow")
-pill = lambda: "Velox speed" in adb("shell", "dumpsys", "window", "windows")
-adb("shell", "input", "keyevent", "KEYCODE_HOME")
-time.sleep(2)
-launch()
-tap("Settings")
-wait_for("Over other apps")
-shot("4-settings")
-adb("shell", "input", "swipe", "206", "600", "206", "250", "400")
-time.sleep(1)
-shot("8-scrolled")
-assert not pill()
-adb("shell", "input", "keyevent", "KEYCODE_BACK")
-adb("shell", "input", "keyevent", "KEYCODE_HOME")
-drive(10, 10)
-assert pill(), "No floating speed"
-shot("5-floating-speed")
-# uiautomator leaves overlay windows out, so tap where the pill starts: centred under the 24 px status bar
-adb("shell", "input", "tap", "206", "44")
-wait_for("Hold to stop")
-assert not pill()
+    # Deleting takes two taps
+    tap("X9")
+    scroll_to("Delete")
+    tap("Delete", True)
+    tap("Tap again to delete")
+    wait_for("1 trip ·")
 
-# Hold to stop saves the trip, opens it and ends the service; back closes the page
-left, top, right, bottom = wait_for("Hold to stop")
-x, y = str((left + right) // 2), str((top + bottom) // 2)
-adb("shell", "input", "swipe", x, y, x, y, "1500")
-wait_for("Total")
-assert not recording()
-adb("shell", "input", "keyevent", "KEYCODE_BACK")
-wait_for("Last trip")
 
-# A trip cut short by the app being killed is saved on the next launch
-tap("Start")
-wait_for("Hold to stop")
-drive(12, 19)
-adb("shell", "am", "force-stop", package)
-launch()
-wait_for("cut short")
-print("Verified cold launch, one swipe home, auto theme, live fixes, HUD, small window, background recording, status bar speed, floating speed, trip save, back and recovery on Android.")
+def suite_upgrade():
+    """From the last web based version to this one: trips, names and settings come along."""
+    night(True)
+    install(OLD)
+    launch()
+    record(0, 6)
+    hold_to_stop()
+    wait_for("Total")
+    left, top, right, bottom = wait_for("Tap to rename")
+    press(right - 10, (top + bottom) // 2)
+    time.sleep(1)
+    adb("shell", "input", "text", "Q7")
+    key("ENTER")
+    time.sleep(1)
+    back()
+    record(7, 16)
+    hold_to_stop()
+    wait_for("Total")
+    back()
+    tap("Settings")
+    tap("mph")
+    time.sleep(1)
+    tap("Trips")
+    time.sleep(1)
+    shot("old-trips")
+    miles = lambda: sorted(m for v, _ in nodes() for m in re.findall(r"\b\d\.\d\d\b", v))
+    before = miles()
+    # The app can be closed while a trip still records
+    back()
+    tap("Start", True)
+    wait_for("Hold to stop")
+    drive(20, 27)
+
+    install(APK)
+    launch()
+    wait_for("cut short")
+    shot("new-drive")
+    tap("Trips")
+    wait_for("3 trips")
+    wait_for("Q7")
+    time.sleep(1)
+    shot("new-trips")
+    after = miles()
+    print("Distances before and after:", before, after)
+    assert before and not [m for m in set(before) if m not in after and m != before[-1]], "Distances changed"
+    tap("Q7")
+    wait_for("mph")
+    time.sleep(1)
+    shot("new-trip")
+    left, top, right, bottom = wait_for("Route coloured by speed")
+    colours = {pixel(x, (top + bottom) // 2) for x in range(left + 40, right - 40, 60)}
+    assert len(colours) > 1, "The route is empty"
+    back()
+
+    # Deleted trips stay deleted: the old copy is only read once
+    tap("Q7")
+    scroll_to("Delete")
+    tap("Delete", True)
+    tap("Tap again to delete")
+    wait_for("2 trips")
+    adb("shell", "am", "force-stop", package)
+    launch()
+    tap("Trips")
+    wait_for("2 trips")
+
+
+def suite_looks():
+    """A picture of every page and style."""
+    install(APK)
+    night(True)
+    launch()
+    record(0, 8)
+    shot("dial-classic")
+    tap("Speed ")
+    time.sleep(1)
+    shot("dial-minimal")
+    tap("Speed ")
+    hold_to_stop()
+    wait_for("Total")
+    back()
+
+    tap("Settings")
+    time.sleep(1)
+    shot("settings-1")
+    for n in (2, 3):
+        swipe(206, 700, 206, 150, 900)
+        time.sleep(1)
+        shot(f"settings-{n}")
+    # Text and display: the menu, the chips and a typed size
+    scroll_to("Text size")
+    tap("Text size")
+    wait_for("Extra large")
+    shot("text-menu")
+    tap("Extra large")
+    time.sleep(1)
+    shot("text-larger")
+    tap("Text size")
+    tap("Normal", True)
+    scroll_to("115%")
+    tap("115%", True)
+    time.sleep(1)
+    shot("scale-115")
+    scroll_to("100%")
+    tap("100%", True)
+    time.sleep(1)
+    left, top, right, bottom = wait_for("Custom size")
+    tap("Custom size")
+    time.sleep(1)
+    for _ in range(3):
+        key("DEL")
+    adb("shell", "input", "text", "150")
+    time.sleep(1)
+    shot("custom-size")
+    key("ENTER")
+    time.sleep(1.5)
+    shot("scale-150")
+    tap("Drive", True)
+    time.sleep(1)
+    shot("scale-150-drive")
+    tap("Settings")
+    scroll_to("100%")
+    tap("100%", True)
+    time.sleep(1)
+    for _ in range(4):
+        swipe(206, 250, 206, 700, 200)
+
+    tap("Customize")
+    wait_for("Search options")
+    time.sleep(1)
+    shot("customize-1")
+    for n in range(2, 7):
+        swipe(206, 760, 206, 160, 1200)
+        time.sleep(1)
+        shot(f"customize-{n}")
+    for _ in range(9):
+        swipe(206, 250, 206, 780, 150)
+    time.sleep(1)
+    tap("Search options")
+    adb("shell", "input", "text", "accent")
+    time.sleep(1)
+    shot("search")
+    assert not any(v == "Background" for v, _ in nodes()), "Search shows everything"
+    tap("Lime")
+    time.sleep(1)
+    shot("lime")
+    tap("Custom colour")
+    time.sleep(1)
+    shot("custom-colour")
+    tap("Lime")
+    tap("Clear search")
+    back() if "mInputShown=true" in adb("shell", "dumpsys", "input_method") else None
+    scroll_to("Ink")
+    tap("Ink", True)
+    for name in ("Arc", "Slide"):
+        scroll_to(name)
+        tap(name, True)
+    time.sleep(1)
+    back()
+    tap("Drive", True)
+    time.sleep(1)
+    shot("lime-ink-idle")
+    left, top, right, bottom = wait_for("Slide to start")
+    swipe(45, (top + bottom) // 2, 400, (top + bottom) // 2, 500)
+    wait_for("Hold to stop")
+    for _ in range(3):
+        drive(10, 10)
+    drive(11, 14)
+    shot("dial-arc")
+    adb("shell", "wm", "size", "850x412")
+    time.sleep(3)
+    shot("sideways")
+    adb("shell", "wm", "size", "412x850")
+    time.sleep(2)
+    night(False)
+    time.sleep(2)
+    shot("arc-light")
+    tap("Settings")
+    tap("Customize")
+    scroll_to("Ticks")
+    tap("Ticks", True)
+    scroll_to("Pill")
+    tap("Pill", True)
+    back()
+    tap("Drive", True)
+    drive(15, 17)
+    shot("dial-ticks-light")
+    hold_to_stop()
+    wait_for("Total")
+    time.sleep(1)
+    shot("trip-light")
+    back()
+    time.sleep(1)
+    shot("pill-light")
+    # The theme can be fixed too
+    tap("Settings")
+    tap("Customize")
+    tap("Dark", True)
+    time.sleep(1.5)
+    assert not light(), "Dark does not win over a light phone"
+    shot("theme-dark")
+    adb("shell", "am", "force-stop", package)
+    launch()
+    wait_for("Settings")
+    time.sleep(2)
+    assert not light(), "The chosen theme is forgotten"
+    # Icon on the home screen
+    key("HOME")
+    time.sleep(2)
+    swipe(206, 700, 206, 200, 200)
+    time.sleep(3)
+    shot("app-list")
+
+
+suite = sys.argv[1]
+prepare()
+try:
+    globals()["suite_" + suite]()
+except BaseException:
+    shot("failed")
+    print(crashes())
+    raise
+assert package not in crashes(), crashes()
+print("Passed:", suite)

@@ -3,3 +3,6 @@
 *.jks
 *.keystore
 *.p12
+.gradle/
+/android/build/
+/android/app/build/

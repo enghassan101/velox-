@@ -1,6 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.hassanahmad.velox" android:versionCode="40201" android:versionName="4.2.1">
-    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="37"/>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
@@ -10,17 +8,16 @@
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
     <uses-feature android:name="android.hardware.location.gps" android:required="false"/>
-    <application android:label="Velox" android:icon="@drawable/launcher" android:allowBackup="false"
+    <application android:name=".App" android:label="Velox" android:icon="@mipmap/launcher" android:allowBackup="false"
         android:usesCleartextTraffic="false" android:enableOnBackInvokedCallback="true" android:theme="@style/Velox">
-        <activity android:name="com.hassanahmad.velox.MainActivity" android:exported="true" android:launchMode="singleTask"
-            android:supportsPictureInPicture="true"
-            android:configChanges="keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|uiMode">
+        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"
+            android:supportsPictureInPicture="true" android:windowSoftInputMode="adjustResize"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|uiMode|density|fontScale">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
-        <service android:name="com.hassanahmad.velox.TripService" android:exported="false"
-            android:foregroundServiceType="location"/>
+        <service android:name=".TripService" android:exported="false" android:foregroundServiceType="location"/>
     </application>
 </manifest>
