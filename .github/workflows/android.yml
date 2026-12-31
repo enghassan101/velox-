@@ -105,7 +105,7 @@ jobs:
           emulator_pid=$!
           trap 'kill "$emulator_pid" 2>/dev/null || true' EXIT
           timeout 240 bash -c 'adb wait-for-device && until [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" == 1 ]]; do sleep 2; done' || { tail -60 "$RUNNER_TEMP/emulator.log"; exit 1; }
-          python3 tests/android.py ${{ matrix.suite }}
+          python3 -u tests/android.py ${{ matrix.suite }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -129,6 +129,7 @@ def swipe_home(app=package):
     if not in_front(app):
         return True
     print("Stuck in", app, "\n".join(line.strip() for line in adb("shell", "dumpsys", "window").splitlines() if re.search(r"mCurrentFocus|mFocusedApp|mTopFullscreen", line)))
+    print("\n".join(line for line in adb("logcat", "-d", "-t", "1500").splitlines() if re.search(r"TouchInteraction|EdgeBack|InputMonitor|OverviewProxy|SwipeUp|WindowInsets|InsetsController|Launcher|ANR", line))[-6000:])
     return False
 
 
@@ -200,6 +201,18 @@ def prepare():
     # Android's own one-time "Viewing full screen" message would cover HUD mode
     adb("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed")
     time.sleep(4)
+    # Just after booting, Android may not answer a home swipe in any app. Wait until it does in its own Settings,
+    # so that a swipe that fails later is a fault of Velox, which always gets a single one.
+    missed = 0
+    while True:
+        adb("shell", "am", "start", "-W", "-a", "android.settings.SETTINGS")
+        time.sleep(3)
+        if swipe_home("com.android.settings"):
+            break
+        missed += 1
+        assert missed < 6, "Android never answers a home swipe"
+    print("Home swipes Android itself missed after booting:", missed)
+    adb("shell", "am", "force-stop", "com.android.settings")
 
 
 def suite_drive():
