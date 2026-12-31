@@ -59,7 +59,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [drive, upgrade, looks]
+        suite: [drive, upgrade, looks, safety]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4

@@ -1,4 +1,4 @@
-"""Exercise the APK on a booted Android emulator: python3 tests/android.py drive|upgrade|looks"""
+"""Exercise the APK on a booted Android emulator: python3 tests/android.py drive|upgrade|looks|safety"""
 import math
 import os
 import re
@@ -102,10 +102,10 @@ def night(on):
 winding = False
 
 
-def drive(first, last):
-    """One fix every 19 m or so, heading east: straight at one speed, or winding for the pictures."""
+def drive(first, last, pace=30):
+    """One fix every 19 m or so, heading east: straight at one speed in knots, or winding for the pictures."""
     for step in range(first, last + 1):
-        lat, knots = (31.5 + .0004 * math.sin(step * .55), 34 + 14 * math.sin(step * .8)) if winding else (31.5, 30)
+        lat, knots = (31.5 + .0004 * math.sin(step * .55), 34 + 14 * math.sin(step * .8)) if winding else (31.5, pace)
         adb("emu", "geo", "fix", f"{74.01 + step * 0.0002:.4f}", f"{lat:.6f}", "130", "12", f"{knots:.0f}")
         time.sleep(1.2)
 
@@ -597,6 +597,91 @@ def suite_looks():
     key("ALL_APPS")
     time.sleep(3)
     shot("app-list")
+
+
+def suite_safety():
+    """What must hold while driving. Looks at everything first, then reports all that is wrong."""
+    wrong = []
+
+    def check(ok, message):
+        if not ok:
+            wrong.append(message)
+            print("WRONG:", message)
+
+    def shows(label, seconds=12, exact=False):
+        try:
+            return bool(wait_for(label, exact, seconds))
+        except AssertionError:
+            return False
+
+    def alerts():
+        """Vibrations Android has on record for Velox with the urgency of an alarm."""
+        lines = [l.strip() for l in adb("shell", "dumpsys", "vibrator_manager").splitlines() if package in l]
+        print("\n".join(lines[-6:]))
+        return sum("ALARM" in l for l in lines)
+
+    install(APK)
+    night(True)
+    launch()
+    wait_for("Settings")
+    tap("Settings")
+    scroll_to("Raise alert", low=780)
+    tap("Raise alert")
+    tap("Lower alert")
+    wait_for("50", True)
+    back()
+    record(0, 4)  # at 56 km/h
+
+    # Above the limit it says so in words, not by colour alone
+    check(shows("Over 50"), "No words above the speed limit")
+    shot("over-dark")
+    tap("HUD mode")
+    wait_for("HUD speed")
+    drive(5, 5)
+    check(shows("Over 50"), "HUD has no words above the speed limit")
+    shot("over-hud")
+    back()
+    wait_for("Hold to stop")
+    night(False)
+    drive(6, 6)
+    shot("over-light")
+    night(True)
+
+    # A stray touch on the dial leaves the unit alone
+    tap("km/h", True)
+    time.sleep(1)
+    check(shows("km/h", 5, True), "A tap on the unit changes it during a trip")
+    swipe(110, 300, 310, 300, 200)
+    time.sleep(1)
+    check(shows("km/h", 5, True), "A swipe over the dial changes the unit during a trip")
+
+    # The alert also reaches you in another app
+    key("HOME")
+    drive(7, 9, 10)
+    before = alerts()
+    drive(10, 12)
+    check(any("over 50" in line for line in notification()), "The notification does not mention the speed limit")
+    check(alerts() > before, "No vibration above the speed limit in another app")
+    shot("over-status-bar")
+    launch()
+    wait_for("Hold to stop")
+
+    # Without GPS the speed is unknown, not zero
+    adb("shell", "cmd", "location", "set-location-enabled", "false")
+    check(shows("Speed unknown", 25), "Without GPS the dial shows a speed")
+    check(shows("No signal", 5), "Without GPS the status does not say so")
+    shot("no-signal")
+    key("HOME")
+    time.sleep(2)
+    print("\n".join(notification()))
+    check(any("-- km/h" in line for line in notification()), "Without GPS the notification shows an old speed")
+    adb("shell", "cmd", "location", "set-location-enabled", "true")
+    launch()
+    wait_for("Hold to stop")
+    drive(13, 17)
+    check(shows("Speed 5"), "The speed does not come back with GPS")
+    shot("signal-back")
+    assert not wrong, "; ".join(wrong)
 
 
 suite = sys.argv[1]
