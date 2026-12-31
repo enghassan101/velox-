@@ -1,0 +1,3 @@
+Speed alert in words, and "No signal" in place of a false 0
+Floating navigation bar
+Calmer look, better fit at large text and scale

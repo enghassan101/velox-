@@ -10,7 +10,9 @@ android {
     namespace = "com.hassanahmad.velox"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
     defaultConfig {
-        applicationId = if (System.getenv("VELOX_KEY_ALIAS") == "velox-preview") "com.hassanahmad.velox.preview" else "com.hassanahmad.velox"
+        // The published ID comes first and whole: app stores read it from this line
+        applicationId = "com.hassanahmad.velox.preview"
+        if (System.getenv("VELOX_KEY_ALIAS") != "velox-preview") applicationId = "com.hassanahmad.velox"
         minSdk = 26
         targetSdk = 37
         versionCode = 50100

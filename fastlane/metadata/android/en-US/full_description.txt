@@ -1,0 +1,25 @@
+Velox shows your speed from the phone's own GPS and records each trip with its route. It has no internet permission, so nothing about where you drive can leave the phone. No ads, no account.
+
+Drive
+* Live speed, distance, average and top speed, altitude, heading and trip time
+* Speed alert: the dial turns red, says so in words, and the phone buzzes
+* HUD that mirrors the speed for a reflection in the windshield
+* Current speed over other apps, as a status bar chip, a small window or a pill
+* When the GPS signal is lost it says so and never shows a false 0
+
+Trips
+* Route coloured by speed, with a graph you can drag across
+* Rename, delete and export as GPX
+* Recording continues with the screen off
+* A trip cut short by a crash is saved on the next launch
+
+Look
+* Dark and light, four dials, eight accents plus your own
+* Scale from 50% to 200% and a separate text size
+
+Permissions
+* Precise location, to measure speed and record the route
+* Notifications, for the recording notice
+* Display over other apps, only if you turn on the floating pill
+
+Runs on Android 8 or later.

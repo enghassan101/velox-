@@ -83,6 +83,7 @@ Tap **HUD** next to the stop button during a trip and lay the phone flat under t
 | `tests/android.py` | Emulator tests: a drive, the update from 4.2.1, a picture of every style, and what must hold while driving |
 | `index.html`, `sw.js`, `manifest.json` | The web version |
 | `tests/dashboard.py` | Browser test of the web version |
+| `fastlane/metadata/android/` | Name, texts, icon and screenshots for app stores |
 | `fonts/` | Bebas Neue and Barlow Condensed (SIL Open Font License) |
 
 Icons are from [Lucide](https://lucide.dev) (ISC License).

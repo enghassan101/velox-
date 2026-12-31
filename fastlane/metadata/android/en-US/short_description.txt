@@ -1,0 +1,1 @@
+GPS speedometer with trips, HUD and a speed alert. Works offline, no ads.
