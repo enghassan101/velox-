@@ -12,9 +12,9 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -40,10 +39,12 @@ import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -57,22 +58,40 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.lerp
+import androidx.compose.ui.unit.min
+import androidx.compose.ui.unit.sp
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -147,7 +166,9 @@ fun VeloxApp(ui: Ui, activity: MainActivity, sky: Sky) {
     BoxWithConstraints(Modifier.fillMaxSize().background(c.bg)) {
         val wide = maxWidth > maxHeight && maxHeight < 600.dp
         val rail = if (wide) RAIL else 0.dp
-        val foot = bottom + if (wide) 12.dp else BAR + 6.dp
+        // How far the bar floats above the lower edge or Android's own bar
+        val lift = max(bottom.value + 4f, 16f).dp
+        val foot = if (wide) bottom + 12.dp else lift + BAR + 10.dp
         val side = max(0f, (maxWidth.value - 560f) / 2).dp // pages stay readable on tablets
         val page = PaddingValues(left + side, top, right + side + rail, foot + 16.dp)
         val detail = PaddingValues(left + side, top, right + side, bottom + 28.dp)
@@ -163,7 +184,7 @@ fun VeloxApp(ui: Ui, activity: MainActivity, sky: Sky) {
         }
         val covered = ui.trip != null || ui.customize || ui.sheet.isNotEmpty() || ui.hud
         val fade = ui.motion
-        Nav(ui.tab, wide, bar || ui.tab == "drive", if (wide) right - 20.dp else bottom, Modifier.align(if (wide) Alignment.CenterEnd else Alignment.BottomCenter), { part(fade.intro, .4f, 1f) }, !covered) {
+        Nav(ui.tab, wide, bar || ui.tab == "drive", if (wide) right - 20.dp else lift, maxWidth, Modifier.align(if (wide) Alignment.CenterEnd else Alignment.BottomCenter), { part(fade.intro, .4f, 1f) }, !covered) {
             if (it != ui.tab) { haptics.select(); ui.tab = it }
         }
         Side(ui.customize) { Customize(detail) { ui.back() } }
@@ -214,24 +235,56 @@ private fun BoxScope.Sheet(on: Boolean, bottom: Dp, close: () -> Unit, content: 
 
 private val TABS = listOf(Triple("drive", "Drive", Glyphs.gauge), Triple("trips", "Trips", Glyphs.route), Triple("settings", "Settings", Glyphs.gear))
 
-/** The bar at the bottom, or on the right when the phone lies sideways. */
+/**
+ * A capsule that floats over the page, at the bottom or on the right when the phone lies sideways.
+ * The open tab is filled and says its name; the fill slides along when you change tabs.
+ */
 @Composable
-private fun Nav(tab: String, wide: Boolean, shown: Boolean, inset: Dp, modifier: Modifier, intro: () -> Float, usable: Boolean, pick: (String) -> Unit) {
+private fun Nav(tab: String, wide: Boolean, shown: Boolean, inset: Dp, room: Dp, modifier: Modifier, intro: () -> Float, usable: Boolean, pick: (String) -> Unit) {
     val c = V.c
     val away by animateFloatAsState(if (shown) 0f else 1f, soft(320))
-    val item = @Composable { m: Modifier, key: String, name: String, glyph: Glyph ->
-        val on = key == tab
-        Column(m.selectable(on, remember { MutableInteractionSource() }, null, usable, Role.Tab) { pick(key) }.semantics { contentDescription = name }, Arrangement.Center, Alignment.CenterHorizontally) {
-            Ico(glyph, 23.dp, if (on) c.accent else c.text2)
-            Bold(name, 14, if (on) c.text else c.text2, Modifier.padding(top = 3.dp).clearAndSetSemantics {}, 1)
+    val grow = TABS.map { (key) -> animateFloatAsState(if (key == tab) 1f else 0f, soft(340)) }
+    val capsule = Modifier.shadow(if (c.dark) 0.dp else 12.dp, CircleShape).clip(CircleShape).background(if (c.dark) c.raised else c.card).border(1.dp, c.line, CircleShape)
+        // Swallows touches between the icons, so they never reach the page below
+        .pointerInput(Unit) { detectTapGestures {} }.padding(5.dp)
+    val icon = @Composable { i: Int, at: Modifier -> Ico(TABS[i].third, ICON, lerp(c.text2, c.onAccent, grow[i].value), at) }
+    fun Modifier.tab(i: Int) = selectable(TABS[i].first == tab, null, null, usable, Role.Tab) { pick(TABS[i].first) }.semantics { contentDescription = TABS[i].second }
+
+    if (wide) {
+        val step = 54.dp
+        Box(modifier.fadeBy(intro).padding(end = inset + 12.dp)) {
+            Column(capsule.drawBehind {
+                drawRoundRect(c.accent, Offset(0f, grow.foldIndexed(0f) { i, y, it -> y + it.value * i * step.toPx() }), Size(size.width, step.toPx()), CornerRadius(size.width / 2))
+            }) { for (i in TABS.indices) Box(Modifier.size(50.dp, step).tab(i), Alignment.Center) { icon(i, Modifier) } }
+        }
+        return
+    }
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val style = TextStyle(fontFamily = if (V.prefs.font == "system") FontFamily.Default else BARLOW, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, letterSpacing = .01.em)
+    val word = remember(style, density) { with(density) { TABS.maxOf { measurer.measure(it.second, style, maxLines = 1).size.width }.toDp() } }
+    // All tabs open to the same width, so the capsule never changes size. Very large text leaves room for the icons only.
+    val named = 58.dp * 2 + 17.dp + ICON + 9.dp + word + 20.dp + 10.dp <= room - 24.dp
+    val shut = if (named) 58.dp else min(64.dp, (room - 34.dp) / 3)
+    val side = if (named) 17.dp else (shut - ICON) / 2
+    val wideOpen = if (named) side + ICON + 9.dp + word + 20.dp else shut
+    Box(modifier.graphicsLayer { translationY = away * size.height; alpha = intro() }.fillMaxWidth()
+        // The page fades out below the capsule
+        .background(Brush.verticalGradient(listOf(c.bg.copy(alpha = 0f), c.bg.copy(alpha = .92f)))).padding(top = 28.dp, bottom = inset), Alignment.Center) {
+        Row(capsule.size(shut * 2 + wideOpen, BAR - 10.dp).drawBehind {
+            val x = grow.foldIndexed(0f) { i, x, it -> x + it.value * i * shut.toPx() }
+            drawRoundRect(c.accent, Offset(x, 0f), Size(wideOpen.toPx(), size.height), CornerRadius(size.height / 2))
+        }) {
+            for (i in TABS.indices) Box(Modifier.layout { item, space ->
+                val placed = item.measure(Constraints.fixed(lerp(shut, wideOpen, grow[i].value).roundToPx(), space.maxHeight))
+                layout(placed.width, placed.height) { placed.place(0, 0) }
+            }.clipToBounds().tab(i), Alignment.CenterStart) {
+                icon(i, Modifier.offset(x = side))
+                if (named) BasicText(TABS[i].second, Modifier.offset(x = side + ICON + 9.dp).wrapContentWidth(Alignment.Start, unbounded = true).fadeBy { grow[i].value }.clearAndSetSemantics {}, style, color = { c.onAccent }, maxLines = 1, softWrap = false)
+            }
         }
     }
-    if (wide) Column(modifier.fadeBy(intro).padding(end = inset).width(RAIL).fillMaxHeight(), Arrangement.Center) {
-        for ((key, name, glyph) in TABS) item(Modifier.fillMaxWidth().height(72.dp), key, name, glyph)
-    } else Column(modifier.graphicsLayer { translationY = away * size.height; alpha = intro() }.fillMaxWidth().background(c.bg)) {
-        Rule()
-        Row(Modifier.padding(bottom = inset).fillMaxWidth().height(BAR)) { for ((key, name, glyph) in TABS) item(Modifier.weight(1f).fillMaxHeight(), key, name, glyph) }
-    }
 }
+private val ICON = 23.dp
 private val BAR = 62.dp
 private val RAIL = 78.dp
