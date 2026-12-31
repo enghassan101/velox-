@@ -179,7 +179,7 @@ private fun Display() = Card {
     var shown by remember(prefs.scale) { mutableStateOf(prefs.scale) }
     fun apply(v: Int) { prefs.scale = v.coerceIn(50, 200) }
     Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 4.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-        Bold("Scale everything", 19)
+        Bold("Scale everything", 19, modifier = Modifier.weight(1f))
         T("$shown%", 32, weight = FontWeight.SemiBold, lines = 1)
     }
     Slider("Scale in percent", prefs.scale, 50..200, step = 5, onChange = { shown = it }, onDone = ::apply)

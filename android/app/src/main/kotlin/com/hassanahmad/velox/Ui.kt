@@ -167,8 +167,8 @@ fun VeloxApp(ui: Ui, activity: MainActivity, sky: Sky) {
         val wide = maxWidth > maxHeight && maxHeight < 600.dp
         val rail = if (wide) RAIL else 0.dp
         // How far the bar floats above the lower edge or Android's own bar
-        val lift = max(bottom.value + 4f, 16f).dp
-        val foot = if (wide) bottom + 12.dp else lift + BAR + 10.dp
+        val lift = max(bottom.value + 10f, 18f).dp
+        val foot = if (wide) bottom + 12.dp else lift + BAR + 4.dp
         val side = max(0f, (maxWidth.value - 560f) / 2).dp // pages stay readable on tablets
         val page = PaddingValues(left + side, top, right + side + rail, foot + 16.dp)
         val detail = PaddingValues(left + side, top, right + side, bottom + 28.dp)
@@ -262,7 +262,8 @@ private fun Nav(tab: String, wide: Boolean, shown: Boolean, inset: Dp, room: Dp,
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val style = TextStyle(fontFamily = if (V.prefs.font == "system") FontFamily.Default else BARLOW, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, letterSpacing = .01.em)
-    val word = remember(style, density) { with(density) { TABS.maxOf { measurer.measure(it.second, style, maxLines = 1).size.width }.toDp() } }
+    val words = remember(style, density) { TABS.map { with(density) { measurer.measure(it.second, style, maxLines = 1).size.width.toDp() } } }
+    val word = words.maxOf { it }
     // All tabs open to the same width, so the capsule never changes size. Very large text leaves room for the icons only.
     val named = 58.dp * 2 + 17.dp + ICON + 9.dp + word + 20.dp + 10.dp <= room - 24.dp
     val shut = if (named) 58.dp else min(64.dp, (room - 34.dp) / 3)
@@ -279,8 +280,10 @@ private fun Nav(tab: String, wide: Boolean, shown: Boolean, inset: Dp, room: Dp,
                 val placed = item.measure(Constraints.fixed(lerp(shut, wideOpen, grow[i].value).roundToPx(), space.maxHeight))
                 layout(placed.width, placed.height) { placed.place(0, 0) }
             }.clipToBounds().tab(i), Alignment.CenterStart) {
-                icon(i, Modifier.offset(x = side))
-                if (named) BasicText(TABS[i].second, Modifier.offset(x = side + ICON + 9.dp).wrapContentWidth(Alignment.Start, unbounded = true).fadeBy { grow[i].value }.clearAndSetSemantics {}, style, color = { c.onAccent }, maxLines = 1, softWrap = false)
+                // A short name stands in the middle of the fill
+                val start = if (named) side + (word - words[i]) / 2 * grow[i].value else side
+                icon(i, Modifier.offset(x = start))
+                if (named) BasicText(TABS[i].second, Modifier.offset(x = start + ICON + 9.dp).wrapContentWidth(Alignment.Start, unbounded = true).fadeBy { grow[i].value }.clearAndSetSemantics {}, style, color = { c.onAccent }, maxLines = 1, softWrap = false)
             }
         }
     }
