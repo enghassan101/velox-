@@ -178,9 +178,11 @@ private fun Display() = Card {
     // The page only changes size once the finger is off, or the slider would move away from under it
     var shown by remember(prefs.scale) { mutableStateOf(prefs.scale) }
     fun apply(v: Int) { prefs.scale = v.coerceIn(50, 200) }
-    Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 4.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-        Bold("Scale everything", 19, modifier = Modifier.weight(1f))
-        T("$shown%", 32, weight = FontWeight.SemiBold, lines = 1)
+    BoxWithConstraints(Modifier.padding(top = 18.dp, bottom = 4.dp)) {
+        val title = @Composable { Bold("Scale everything", 19) }
+        val percent = @Composable { T("$shown%", 32, weight = FontWeight.SemiBold, lines = 1) }
+        if (maxWidth >= 230.dp) Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) { title(); percent() }
+        else Column { title(); percent() }
     }
     Slider("Scale in percent", prefs.scale, 50..200, step = 5, onChange = { shown = it }, onDone = ::apply)
     val chips = @Composable { list: List<Int> -> Row(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.spacedBy(8.dp)) {
