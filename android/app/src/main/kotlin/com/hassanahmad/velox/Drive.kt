@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -247,10 +248,11 @@ private fun Stage(motion: DialMotion, over: Boolean, act: DriveActions, modifier
                         BasicText(number, Modifier.semantics { contentDescription = if (number == NO_SPEED) "Speed unknown" else "Speed $number ${unit.label}" }, numberStyle(textOf(if (big) 210f else 130f)).copy(letterSpacing = 0.em, lineHeight = .86.em), color = { c.text }, maxLines = 1, softWrap = false)
                     }
                     Box(Modifier.offset(y = k * if (big) -26f else 0f).defaultMinSize(minHeight = 40.dp).padding(horizontal = 16.dp), Alignment.TopCenter) {
-                        BasicText(unit.label, style = TextStyle(fontFamily = BARLOW, fontWeight = FontWeight.SemiBold, fontSize = textOf(19f)), color = { c.text2 })
+                        // Above the alert the limit takes the place of the unit, clear of the numbers around the dial
+                        if (over) OverTag(textOf(20f), k * 11f)
+                        else BasicText(unit.label, style = TextStyle(fontFamily = BARLOW, fontWeight = FontWeight.SemiBold, fontSize = textOf(19f)), color = { c.text2 })
                     }
                 }
-                if (over) OverTag(textOf(20f), k * 11f, live.then(centre).offset(y = k * if (big) -128f else -88f))
                 val heading = engine.live.heading
                 if (prefs.compass && heading != null) Row(live.align(Alignment.BottomCenter).padding(bottom = k * 8f).clearAndSetSemantics { contentDescription = "Heading ${cardinal(heading)}" }, verticalAlignment = Alignment.CenterVertically) {
                     val turn by animateFloatAsState(heading.toFloat(), soft(500))
@@ -264,11 +266,11 @@ private fun Stage(motion: DialMotion, over: Boolean, act: DriveActions, modifier
 
 /** Says that the speed is above the alert, so nobody has to know what red means. */
 @Composable
-private fun OverTag(size: TextUnit, pad: Dp, modifier: Modifier = Modifier) {
+private fun OverTag(size: TextUnit, pad: Dp) {
     val c = V.c
     val unit = V.prefs.unit
     val limit = unit.speed(V.prefs.limit.toDouble())
-    Box(modifier.clip(CircleShape).background(c.bad).padding(horizontal = pad, vertical = pad * .3f)
+    Box(Modifier.clip(CircleShape).background(c.bad).padding(horizontal = pad, vertical = pad * .3f)
         .clearAndSetSemantics { contentDescription = "Over $limit ${unit.label}"; liveRegion = LiveRegionMode.Polite }) {
         BasicText("Over $limit", style = TextStyle(fontFamily = BARLOW, fontWeight = FontWeight.SemiBold, fontSize = size), color = { c.onBad }, maxLines = 1)
     }
@@ -444,7 +446,8 @@ fun Hud(motion: DialMotion, exit: () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black).press("Controls", shrink = 1f) { bar = !bar }.semantics { contentDescription = "HUD speed " + if (number == NO_SPEED) "unknown" else number }, Alignment.Center) {
         val size = min(maxWidth * .58f, maxHeight * .76f)
         Column(Modifier.padding(bottom = if (bar) 64.dp else 0.dp).graphicsLayer { scaleY = if (prefs.mirror) -1f else 1f }, horizontalAlignment = Alignment.CenterHorizontally) {
-            BasicText(number, style = numberStyle(with(density) { size.toSp() }).copy(lineHeight = .84.em, lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)), overflow = TextOverflow.Visible, color = { Color.White }, maxLines = 1, softWrap = false)
+            // The font keeps much empty room around its digits, which would push the line below them off the screen
+            BasicText(number, Modifier.height(size * .8f).wrapContentHeight(unbounded = true).offset(y = size * -.05f), numberStyle(with(density) { size.toSp() }).copy(lineHeight = .84.em, lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)), overflow = TextOverflow.Visible, color = { Color.White }, maxLines = 1, softWrap = false)
             // It says so when the speed can't be trusted
             if (engine.over) OverTag(26.sp, 16.dp)
             else T(if (engine.status.gps == Gps.LOCK) prefs.unit.label else engine.status.text, 28, Color(0xFFC9C8C3), FontWeight.SemiBold)

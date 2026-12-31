@@ -221,11 +221,13 @@ private fun Graph(all: List<Pt>, meta: TripMeta, mark: (Pt?) -> Unit) {
     val c = V.c
     val unit = V.prefs.unit
     // Nothing is stored while standing still, so hold the line at zero until the next point
+    val end = max(max(all.last().t, meta.total / 1000), 1.0)
     val pts = remember(all) { buildList<Pt> {
         for (p in thin(all, 700)) { val q = lastOrNull(); if (q != null && q.v == 0.0 && p.t - q.t > 3) add(Pt(p.t - 1, q.lat, q.lon, 0.0, q.alt)); add(p) }
+        val q = last(); if (q.v == 0.0 && q.t < end) add(Pt(end, q.lat, q.lon, 0.0, q.alt))
     } }
-    val end = max(all.last().t, 1.0)
-    val top = max(meta.max, pts.maxOf { it.v }).coerceAtLeast(1.0)
+    // The same top speed as in the numbers above, which leaves out a single glitch
+    val top = meta.max.coerceAtLeast(1.0)
     var at by remember(all) { mutableStateOf<Pt?>(null) }
     Column(Modifier.padding(horizontal = 4.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 10.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
@@ -234,7 +236,7 @@ private fun Graph(all: List<Pt>, meta: TripMeta, mark: (Pt?) -> Unit) {
             if (p == null) T("Drag to explore", 16, c.text3) else Bold("${clock(p.t * 1000)} · ${unit.speed(minOf(p.v, meta.max))} ${unit.label}", 16)
         }
         // The upper edge of the graph is the top speed, its length the whole trip
-        val fastest = "${unit.speed(top)} ${unit.label}"
+        val fastest = "${unit.speed(meta.max)} ${unit.label}"
         T(fastest, 14, c.text2, modifier = Modifier.padding(bottom = 4.dp))
         Canvas(Modifier.fillMaxWidth().height(116.dp).semantics { contentDescription = "Speed over time, up to $fastest in ${clock(end * 1000)}" }.pointerInput(all) {
             awaitEachGesture {
@@ -255,9 +257,9 @@ private fun Graph(all: List<Pt>, meta: TripMeta, mark: (Pt?) -> Unit) {
         }) {
             val h = size.height - 1
             fun x(p: Pt) = (p.t / end * size.width).toFloat()
-            fun y(p: Pt) = (h - p.v / top * (h - 1.dp.toPx())).toFloat()
+            fun y(p: Pt) = (h - minOf(p.v, top) / top * (h - 1.dp.toPx())).toFloat()
             val curve = Path().apply { pts.forEachIndexed { i, p -> if (i == 0) moveTo(x(p), y(p)) else lineTo(x(p), y(p)) } }
-            val area = Path().apply { addPath(curve); lineTo(size.width, h); lineTo(x(pts[0]), h); close() }
+            val area = Path().apply { addPath(curve); lineTo(x(pts.last()), h); lineTo(x(pts[0]), h); close() }
             drawPath(area, c.accent.copy(alpha = .12f))
             for (edge in listOf(0f, h)) drawLine(c.line, Offset(0f, edge), Offset(size.width, edge), 1.dp.toPx())
             drawPath(curve, c.accent, style = Stroke(1.8.dp.toPx(), join = StrokeJoin.Round))

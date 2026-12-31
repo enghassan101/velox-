@@ -494,7 +494,7 @@ def suite_looks():
         left, top, right, bottom = wait_for("Scale in percent")
         press(left + 14 + (right - left - 28) * (size - 50) // 150, (top + bottom) // 2)
         time.sleep(1.5)
-        wait_for(f"{size}%", True)
+        scroll_to(f"{size}%")  # the page has grown, so it may have moved away
         shot(f"scale-{size}")
         scroll_to("Units")
         shot(f"scale-{size}-settings")
@@ -644,12 +644,12 @@ def suite_safety():
     night(True)
 
     # A stray touch on the dial leaves the unit alone
-    tap("km/h", True)
+    tap("Over 50 km/h")
     time.sleep(1)
-    check(shows("km/h", 5, True), "A tap on the unit changes it during a trip")
+    check(shows("Over 50 km/h", 5), "A tap on the unit changes it during a trip")
     swipe(110, 300, 310, 300, 200)
     time.sleep(1)
-    check(shows("km/h", 5, True), "A swipe over the dial changes the unit during a trip")
+    check(shows("Over 50 km/h", 5), "A swipe over the dial changes the unit during a trip")
 
     # The alert also reaches you in another app
     key("HOME")

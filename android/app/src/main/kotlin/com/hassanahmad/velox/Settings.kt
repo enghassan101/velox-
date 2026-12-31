@@ -84,10 +84,17 @@ fun Settings(scroll: ScrollState, padding: PaddingValues, phone: Phone, customiz
                 if (v > 0) haptics.detent() else haptics.toggle(false)
                 phone.pinChanged()
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Step("−", "Lower alert") { step(-1) }
-                Box(Modifier.weight(1f, false).width(76.dp), Alignment.Center) { if (prefs.limit > 0) Num(unit.speed(prefs.limit.toDouble()), 26, unit.label) else Bold("Off", 18, c.text2) }
-                Step("+", "Raise alert") { step(1) }
+            val value = @Composable { if (prefs.limit > 0) Num(unit.speed(prefs.limit.toDouble()), 26, unit.label) else Bold("Off", 18, c.text2, lines = 1) }
+            BoxWithConstraints {
+                val roomy = maxWidth >= 188.dp
+                Column {
+                    if (!roomy) Box(Modifier.padding(bottom = 10.dp)) { value() }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Step("−", "Lower alert") { step(-1) }
+                        if (roomy) Box(Modifier.width(76.dp), Alignment.Center) { value() } else Box(Modifier.width(10.dp))
+                        Step("+", "Raise alert") { step(1) }
+                    }
+                }
             }
         }
         Rule()
