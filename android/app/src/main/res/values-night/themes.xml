@@ -1,7 +1,7 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <style name="Velox" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/window</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/blank</item>
+        <item name="android:windowSplashScreenAnimatedIcon" tools:targetApi="31">@drawable/blank</item>
     </style>
     <color name="window">#000000</color>
 </resources>

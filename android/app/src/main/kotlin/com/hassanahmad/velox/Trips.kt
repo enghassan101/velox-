@@ -66,6 +66,7 @@ import kotlin.math.abs
 import kotlin.math.max
 
 private fun dated(t: Long, pattern: String) = SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(Locale.getDefault(), pattern), Locale.getDefault()).format(Date(t))
+private fun day(t: Long) = SimpleDateFormat("EEE d", Locale.getDefault()).format(Date(t))
 private fun hour(t: Long) = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(t))
 
 @Composable
@@ -114,7 +115,7 @@ fun Trips(padding: PaddingValues, open: (TripMeta) -> Unit) {
         for ((month, list) in months) {
             item(month) { Section(month) }
             items(list, { it.id }) { t ->
-                Column { Rule(); TripRow(t, "${SimpleDateFormat("EEE d", Locale.getDefault()).format(Date(t.start))}, ${hour(t.start)} · ${duration(t.moving)}") { open(t) } }
+                Column { Rule(); TripRow(t, "${day(t.start)}, ${hour(t.start)} · ${duration(t.moving)}") { open(t) } }
             }
         }
     }

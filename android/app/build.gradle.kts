@@ -36,7 +36,6 @@ android {
     lint {
         checkReleaseBuilds = false // build.sh runs the full check itself
         abortOnError = true
-        textReport = true
     }
 }
 
