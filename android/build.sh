@@ -17,7 +17,7 @@ else
   fi
 fi
 export VELOX_KEYSTORE VELOX_KEY_ALIAS VELOX_STORE_PASS VELOX_KEY_PASS="${VELOX_KEY_PASS:-$VELOX_STORE_PASS}"
-gradle --console=plain :app:testDebugUnitTest :app:assembleRelease
+gradle --console=plain :app:testDebugUnitTest :app:lintRelease :app:assembleRelease
 mkdir -p "$out"
 cp app/build/outputs/apk/release/app-release.apk "$out/velox-universal.apk"
 bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)

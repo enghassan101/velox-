@@ -38,8 +38,8 @@ class TripService : Service(), LocationListener {
         val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         nm.createNotificationChannel(NotificationChannel("trip", "Trip recording", NotificationManager.IMPORTANCE_LOW))
         try {
-            if (Build.VERSION.SDK_INT >= 29) startForeground(1, notification(""), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
-            else startForeground(1, notification(""))
+            if (Build.VERSION.SDK_INT >= 29) startForeground(1, notification("", ""), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+            else startForeground(1, notification("", ""))
             log = engine.log.writer()
             (getSystemService(LOCATION_SERVICE) as LocationManager).requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000, 0f, this, Looper.getMainLooper())
             self = this
@@ -60,27 +60,27 @@ class TripService : Service(), LocationListener {
     }
 
     private fun updatePin() {
-        val live = engine.live
-        val speed = if (engine.status.gps == Gps.SEARCH) "--" else prefs.unit.speed(live.speed)
-        val over = prefs.limit > 0 && live.speed > prefs.limit
+        val speed = engine.speed
+        val limit = if (engine.over) "over " + prefs.unit.speed(prefs.limit.toDouble()) else null
         val screenOn = (getSystemService(POWER_SERVICE) as PowerManager).isInteractive
         if (prefs.pin == "float" && !engine.visible && Settings.canDrawOverlays(this)) {
             if (pill == null) pill = SpeedPill.show(this)
-            if (screenOn) pill?.set(speed, prefs.unit.label, over)
+            if (screenOn) pill?.set(speed, prefs.unit.label, limit)
         } else hidePill()
         val text = if (prefs.pin == "chip") speed else ""
         // Nobody sees the chip while the screen is off, and a swiped away notification stays away
-        if (text == posted || dismissed || !(screenOn || text.isEmpty())) return
-        posted = text
-        (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(1, notification(text))
+        val title = if (text.isEmpty()) "" else listOfNotNull("$text ${prefs.unit.label}", limit).joinToString(", ")
+        if (title == posted || dismissed || !(screenOn || text.isEmpty())) return
+        posted = title
+        (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(1, notification(text, title))
     }
     private fun hidePill() { pill?.hide(); pill = null }
 
     /** With a speed, Android 16 and later lift it into the status bar as a live chip. */
-    private fun notification(speed: String): Notification {
+    private fun notification(speed: String, title: String): Notification {
         val b = Notification.Builder(this, "trip")
             .setSmallIcon(R.drawable.ic_trip)
-            .setContentTitle(if (speed.isEmpty()) "Recording your trip" else "$speed ${prefs.unit.label}")
+            .setContentTitle(title.ifEmpty { "Recording your trip" })
             .setContentText(if (speed.isEmpty()) "Tap to open Velox" else "Recording your trip")
             .setOngoing(true)
             .setOnlyAlertOnce(true)

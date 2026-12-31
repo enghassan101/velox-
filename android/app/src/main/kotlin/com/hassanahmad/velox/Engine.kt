@@ -31,7 +31,9 @@ enum class Gps { OFF, SEARCH, WEAK, LOCK, ERROR }
 data class Status(val gps: Gps, val text: String)
 data class Note(val text: String, val error: Boolean = false)
 /** What the drive screen shows of the trip, renewed with each fix. */
-data class Live(val start: Long = 0, val speed: Double = 0.0, val dist: Double = 0.0, val max: Double = 0.0, val moving: Double = 0.0, val heading: Double? = null)
+data class Live(val start: Long = 0, val speed: Double = 0.0, val dist: Double = 0.0, val max: Double = 0.0, val moving: Double = 0.0, val heading: Double? = null,
+    /** False while there is no recent position, so the speed is anyone's guess. */
+    val known: Boolean = false)
 class Seen(val fix: Fix, val at: Long)
 
 /** Follows the trip in progress and looks after the saved ones. Lives as long as the app, with or without a screen. */
@@ -59,7 +61,13 @@ class Engine(private val app: App) {
 
     private var trip = Trip(0)
     private var locked = false
+    private var alert = SpeedAlert()
+    private val lost = Runnable(::onLost)
     private val stale = Runnable(::onStale)
+
+    /** The speed as text, for everywhere it is shown outside the dial. */
+    val speed get() = if (live.known) app.prefs.unit.speed(live.speed) else NO_SPEED
+    val over get() = live.known && app.prefs.unit.over(live.speed, app.prefs.limit.toDouble())
 
     init {
         disk.execute {
@@ -89,7 +97,7 @@ class Engine(private val app: App) {
         val now = System.currentTimeMillis()
         trip = Trip(now)
         live = Live(now)
-        last = null; fixes = 0; gap = 0.0; locked = false; source = trip.source
+        last = null; fixes = 0; gap = 0.0; locked = false; alert = SpeedAlert(); source = trip.source
         tracking = true
         status = Status(Gps.SEARCH, "Searching")
         note = Note("")
@@ -111,6 +119,7 @@ class Engine(private val app: App) {
     fun stop() {
         if (!tracking) return
         tracking = false
+        main.removeCallbacks(lost)
         main.removeCallbacks(stale)
         app.stopService(Intent(app, TripService::class.java))
         live = live.copy(speed = 0.0, heading = null)
@@ -148,16 +157,31 @@ class Engine(private val app: App) {
         if (!good) { live = live.copy(heading = null); return }
         if (!locked) { locked = true; locks++ }
         waitForFix()
-        live = Live(trip.start, trip.speed, trip.dist, trip.max, trip.moving, f.bearing?.takeIf { trip.speed > 0.5 })
+        live = Live(trip.start, trip.speed, trip.dist, trip.max, trip.moving, f.bearing?.takeIf { trip.speed > 0.5 }, true)
+        // From here and not from the screen, so it also reaches you in another app
+        if (alert.passes(trip.speed, app.prefs.limit.toDouble(), app.prefs.unit) && app.prefs.haptics) Haptics.warn(app)
     }
-    private fun waitForFix() { main.removeCallbacks(stale); main.postDelayed(stale, STALE_MS) }
+    private fun waitForFix() {
+        main.removeCallbacks(lost); main.postDelayed(lost, LOST_MS)
+        main.removeCallbacks(stale); main.postDelayed(stale, STALE_MS)
+    }
 
-    /** No fix for a while: never leave an old speed on screen. */
+    /** No good fix for some seconds, as in a tunnel: say so instead of showing an old speed. */
+    private fun onLost() {
+        if (!tracking) return
+        live = live.copy(heading = null, known = false)
+        val seen = last
+        // Vague fixes still arriving have their own status
+        if (seen != null && System.currentTimeMillis() - seen.at >= LOST_MS - 500) status = Status(Gps.SEARCH, "No signal")
+        TripService.refreshPin()
+    }
+
+    /** No fix for a while: the trip carries on from a standstill. */
     private fun onStale() {
         if (!tracking) return
         trip.speed = 0.0
         trip.raw = 0.0
-        live = live.copy(speed = 0.0, heading = null)
+        live = live.copy(speed = 0.0, heading = null, known = false)
         val seen = last
         if (seen == null) note = Note("Still looking for satellites…")
         else if (System.currentTimeMillis() - seen.at < STALE_MS) {
@@ -168,7 +192,7 @@ class Engine(private val app: App) {
             status = Status(Gps.SEARCH, "No signal")
             note = Note("Waiting for a fresh GPS fix…")
         }
-        waitForFix() // look again in case things change
+        main.postDelayed(stale, STALE_MS) // look again in case things change
     }
     private companion object { const val VAGUE = "GPS is too vague to measure speed. Open sky helps." }
 }

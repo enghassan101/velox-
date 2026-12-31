@@ -1,8 +1,10 @@
 package com.hassanahmad.velox
 
 import android.content.Context
+import android.media.AudioAttributes
 import android.os.Build
 import android.os.SystemClock
+import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.VibrationEffect.Composition
 import android.os.Vibrator
@@ -32,7 +34,6 @@ class Haptics(private val view: View, private val prefs: Prefs) {
     }
     fun start() { if (!play(Composition.PRIMITIVE_QUICK_RISE to 0.5f, Composition.PRIMITIVE_CLICK to 1f, gap = 40)) feel(if (sdk >= 30) H.CONFIRM else H.LONG_PRESS) }
     fun stop() { if (!play(Composition.PRIMITIVE_QUICK_FALL to 0.6f, thud to 1f, gap = 30)) feel(H.LONG_PRESS) }
-    fun alert() { if (!play(thud to 1f, thud to 1f, gap = 110)) feel(if (sdk >= 30) H.REJECT else H.LONG_PRESS) }
 
     private val thud get() = if (sdk >= 31) Composition.PRIMITIVE_THUD else Composition.PRIMITIVE_CLICK
     private fun feel(constant: Int) { if (prefs.haptics) view.performHapticFeedback(constant) }
@@ -43,5 +44,19 @@ class Haptics(private val view: View, private val prefs: Prefs) {
         val c = VibrationEffect.startComposition()
         parts.forEachIndexed { i, (primitive, strength) -> c.addPrimitive(primitive, strength.coerceIn(0.05f, 1f), if (i == 0) 0 else gap) }
         return try { vibrator.vibrate(c.compose()); true } catch (e: RuntimeException) { false }
+    }
+
+    companion object {
+        /** The speed alert: two long buzzes to feel through a phone mount, also with another app in front or the phone on silent. */
+        fun warn(context: Context) {
+            val sdk = Build.VERSION.SDK_INT
+            val vibrator = if (sdk >= 31) (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager).defaultVibrator
+                else @Suppress("DEPRECATION") (context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator)
+            val buzz = VibrationEffect.createWaveform(longArrayOf(0, 260, 140, 260), -1)
+            try {
+                if (sdk >= 33) vibrator.vibrate(buzz, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM))
+                else @Suppress("DEPRECATION") vibrator.vibrate(buzz, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build())
+            } catch (e: RuntimeException) { }
+        }
     }
 }

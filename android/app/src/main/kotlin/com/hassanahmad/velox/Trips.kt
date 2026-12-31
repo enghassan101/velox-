@@ -33,6 +33,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -45,11 +47,13 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -129,13 +133,19 @@ fun TripPage(meta: TripMeta, padding: PaddingValues, export: (TripMeta, List<Pt>
     Column(Modifier.fillMaxSize().background(c.bg).verticalScroll(rememberScrollState()).padding(padding)) {
         RoundButton(Glyphs.back, "Back", onClick = back)
         val focus = LocalFocusManager.current
-        var name by remember { mutableStateOf(meta.name) }
+        val field = remember { FocusRequester() }
+        var name by remember { mutableStateOf(TextFieldValue(meta.name, TextRange(meta.name.length))) }
         var focused by remember { mutableStateOf(false) }
-        BasicTextField(name, { name = it.take(60) }, Modifier.fillMaxWidth().padding(start = 4.dp, top = 14.dp).semantics { contentDescription = "Trip name. Tap to rename" }.onFocusChanged {
-            if (focused && !it.isFocused) { name = name.trim().ifEmpty { tripName(meta.start) }; engine.rename(meta, name) }
-            focused = it.isFocused
-        }, singleLine = true, textStyle = TextStyle(fontFamily = if (V.prefs.font == "system") FontFamily.Default else BARLOW, fontSize = 36.sp, fontWeight = FontWeight.SemiBold, color = c.text), cursorBrush = SolidColor(c.accent),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions { focus.clearFocus() })
+        Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            BasicTextField(name, { if (it.text.length <= 60) name = it }, Modifier.weight(1f).focusRequester(field).semantics { contentDescription = "Trip name. Tap to rename" }.onFocusChanged {
+                if (focused && !it.isFocused) { name = TextFieldValue(name.text.trim().ifEmpty { tripName(meta.start) }); engine.rename(meta, name.text) }
+                focused = it.isFocused
+            }, singleLine = true, textStyle = TextStyle(fontFamily = if (V.prefs.font == "system") FontFamily.Default else BARLOW, fontSize = 36.sp, fontWeight = FontWeight.SemiBold, color = c.text), cursorBrush = SolidColor(c.accent),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions { focus.clearFocus() })
+            // The pencil says that the name can be changed, the check that it is done
+            Box(Modifier.press(if (focused) "Save the name" else "Rename", shrink = .92f) { if (focused) focus.clearFocus() else { name = name.copy(selection = TextRange(name.text.length)); field.requestFocus() } }
+                .size(48.dp).semantics { contentDescription = if (focused) "Save the name" else "Rename" }, Alignment.Center) { Ico(if (focused) Glyphs.check else Glyphs.pencil, 20.dp, if (focused) c.text else c.text2) }
+        }
         T("${dated(meta.start, "EEEdMMM")}, ${hour(meta.start)} to ${hour(meta.end)}", 17, c.text2, modifier = Modifier.padding(start = 4.dp, top = 2.dp))
 
         Gap(18)
@@ -161,7 +171,7 @@ fun TripPage(meta: TripMeta, padding: PaddingValues, export: (TripMeta, List<Pt>
         var sure by remember { mutableStateOf(false) }
         LaunchedEffect(sure) { if (sure) { delay(3000); sure = false } }
         Row(Modifier.padding(top = 20.dp), Arrangement.spacedBy(10.dp)) {
-            Button("Export GPX", Modifier.weight(1f), true, enabled = points != null) { haptics.tap(); export(meta.copy(name = name), route) }
+            Button("Export GPX", Modifier.weight(1f), true, enabled = points != null) { haptics.tap(); export(meta.copy(name = name.text), route) }
             Button(if (sure) "Tap again to delete" else "Delete", Modifier.weight(1f), color = c.bad) {
                 if (!sure) { sure = true; haptics.tap() } else { haptics.toggle(false); engine.delete(meta); back() }
             }
@@ -222,7 +232,10 @@ private fun Graph(all: List<Pt>, meta: TripMeta, mark: (Pt?) -> Unit) {
             val p = at
             if (p == null) T("Drag to explore", 16, c.text3) else Bold("${clock(p.t * 1000)} · ${unit.speed(minOf(p.v, meta.max))} ${unit.label}", 16)
         }
-        Canvas(Modifier.fillMaxWidth().height(116.dp).semantics { contentDescription = "Speed over time" }.pointerInput(all) {
+        // The upper edge of the graph is the top speed, its length the whole trip
+        val fastest = "${unit.speed(top)} ${unit.label}"
+        T(fastest, 14, c.text2, modifier = Modifier.padding(bottom = 4.dp))
+        Canvas(Modifier.fillMaxWidth().height(116.dp).semantics { contentDescription = "Speed over time, up to $fastest in ${clock(end * 1000)}" }.pointerInput(all) {
             awaitEachGesture {
                 fun move(x: Float) { val p = nearest(pts, (x / size.width).coerceIn(0f, 1f) * end); at = p; mark(p) }
                 val down = awaitFirstDown()
@@ -241,17 +254,18 @@ private fun Graph(all: List<Pt>, meta: TripMeta, mark: (Pt?) -> Unit) {
         }) {
             val h = size.height - 1
             fun x(p: Pt) = (p.t / end * size.width).toFloat()
-            fun y(p: Pt) = (h - p.v / top * (h - 6.dp.toPx())).toFloat()
+            fun y(p: Pt) = (h - p.v / top * (h - 1.dp.toPx())).toFloat()
             val curve = Path().apply { pts.forEachIndexed { i, p -> if (i == 0) moveTo(x(p), y(p)) else lineTo(x(p), y(p)) } }
             val area = Path().apply { addPath(curve); lineTo(size.width, h); lineTo(x(pts[0]), h); close() }
             drawPath(area, c.accent.copy(alpha = .12f))
-            drawLine(c.line, Offset(0f, h), Offset(size.width, h), 1.dp.toPx())
+            for (edge in listOf(0f, h)) drawLine(c.line, Offset(0f, edge), Offset(size.width, edge), 1.dp.toPx())
             drawPath(curve, c.accent, style = Stroke(1.8.dp.toPx(), join = StrokeJoin.Round))
             at?.let {
                 drawLine(c.text, Offset(x(it), 0f), Offset(x(it), h), 1.5.dp.toPx())
                 drawCircle(c.text, 5.dp.toPx(), Offset(x(it), y(it))); drawCircle(c.bg, 5.dp.toPx(), Offset(x(it), y(it)), style = Stroke(2.dp.toPx()))
             }
         }
-        Gap(18)
+        Row(Modifier.fillMaxWidth().padding(top = 5.dp), Arrangement.SpaceBetween) { T("00:00", 14, c.text2); T(clock(end * 1000), 14, c.text2) }
+        Gap(14)
     }
 }

@@ -13,8 +13,8 @@ android {
         applicationId = if (System.getenv("VELOX_KEY_ALIAS") == "velox-preview") "com.hassanahmad.velox.preview" else "com.hassanahmad.velox"
         minSdk = 26
         targetSdk = 37
-        versionCode = 50000
-        versionName = "5.0.0"
+        versionCode = 50100
+        versionName = "5.1.0"
     }
     if (keyFile.isNotEmpty()) signingConfigs.create("velox") {
         storeFile = file(keyFile)
@@ -33,7 +33,11 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures.compose = true
-    lint.checkReleaseBuilds = false
+    lint {
+        checkReleaseBuilds = false // build.sh runs the full check itself
+        abortOnError = true
+        textReport = true
+    }
 }
 
 dependencies {

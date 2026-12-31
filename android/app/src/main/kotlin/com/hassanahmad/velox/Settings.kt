@@ -8,24 +8,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,17 +31,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import kotlinx.coroutines.delay
@@ -91,7 +76,7 @@ fun Settings(scroll: ScrollState, padding: PaddingValues, phone: Phone, customiz
             Choice(SpeedUnit.entries.map { it.key to it.label }, prefs.unitKey) { prefs.setUnit(SpeedUnit.of(it)); phone.pinChanged() }
         }
         Rule()
-        WideLine("Speed alert", "Warns above this speed") {
+        WideLine("Speed alert", "Warns above it") {
             fun step(dir: Int) {
                 val old = (prefs.limit * unit.perMs / unit.step).roundToInt() * unit.step
                 val v = if (prefs.limit <= 0) (if (dir < 0) return else unit.first) else (old + dir * unit.step).coerceIn(0, unit.full.last())
@@ -101,7 +86,7 @@ fun Settings(scroll: ScrollState, padding: PaddingValues, phone: Phone, customiz
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Step("−", "Lower alert") { step(-1) }
-                Box(Modifier.weight(1f, false).width(80.dp), Alignment.Center) { if (prefs.limit > 0) Num(unit.speed(prefs.limit.toDouble()), 26, unit.label) else Bold("Off", 18, c.text2) }
+                Box(Modifier.weight(1f, false).width(76.dp), Alignment.Center) { if (prefs.limit > 0) Num(unit.speed(prefs.limit.toDouble()), 26, unit.label) else Bold("Off", 18, c.text2) }
                 Step("+", "Raise alert") { step(1) }
             }
         }
@@ -121,7 +106,7 @@ fun Settings(scroll: ScrollState, padding: PaddingValues, phone: Phone, customiz
         }
         Column(Modifier.padding(vertical = 16.dp)) {
             Bold("Pin speed", 19)
-            T(hint, 16, c.accent, modifier = Modifier.padding(top = 3.dp, bottom = 12.dp))
+            T(hint, 16, if (state == "ask") c.text else c.text2, modifier = Modifier.padding(top = 3.dp, bottom = 12.dp))
             Choice(listOfNotNull("off" to "Off", if (chip) "chip" to "Bar" else null, "float" to "Float"), prefs.pin) {
                 prefs.pinChoice = it
                 phone.pinChanged()
@@ -154,16 +139,15 @@ fun Settings(scroll: ScrollState, padding: PaddingValues, phone: Phone, customiz
             sure = !sure
         }, if (sure) c.bad else c.text2)
     }
-    T("Version 5.0. Trips are stored only on this phone.", 15, c.text3, modifier = Modifier.fillMaxWidth().padding(start = 4.dp, top = 20.dp))
+    T("Version 5.1. Trips are stored only on this phone.", 15, c.text3, modifier = Modifier.fillMaxWidth().padding(start = 4.dp, top = 20.dp))
 }
 
 @Composable
 private fun Step(sign: String, label: String, onClick: () -> Unit) =
-    Box(Modifier.press(shrink = .9f, onClick = onClick).size(44.dp).clip(CircleShape).background(V.c.raised).semantics { contentDescription = label }, Alignment.Center) { Bold(sign, 22) }
+    Box(Modifier.press(shrink = .9f, onClick = onClick).size(56.dp).clip(CircleShape).background(V.c.raised).semantics { contentDescription = label }, Alignment.Center) { Bold(sign, 26) }
 
 private val SIZES = listOf("small" to "Small", "normal" to "Normal", "large" to "Large", "larger" to "Extra large")
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Display() = Card {
     val prefs = V.prefs
@@ -171,13 +155,13 @@ private fun Display() = Card {
     val c = V.c
     var menu by remember { mutableStateOf(false) }
     Box {
-        Line("Text size", SIZES.first { it.first == prefs.textSize }.second, Modifier.press("Choose") { haptics.open(); menu = true }, c.accent) { Ico(Glyphs.choose, 20.dp, c.text3) }
+        Line("Text size", SIZES.first { it.first == prefs.textSize }.second, Modifier.press("Choose") { haptics.open(); menu = true }) { Ico(Glyphs.choose, 20.dp, c.text3) }
         if (menu) Popup(Alignment.TopEnd, onDismissRequest = { menu = false }, properties = PopupProperties(focusable = true)) {
             Column(Modifier.width(210.dp).clip(V.inner).background(c.raised).border(1.dp, c.line, V.inner).padding(vertical = 6.dp)) {
                 for ((key, name) in SIZES) Row(Modifier.press { haptics.select(); prefs.textSize = key; menu = false }.fillMaxWidth().defaultMinSize(minHeight = 48.dp).padding(horizontal = 18.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                     val on = key == prefs.textSize
-                    Bold(name, 17, if (on) c.accent else c.text)
-                    if (on) Ico(Glyphs.check, 18.dp, c.accent, width = 2.4f)
+                    Bold(name, 17, if (on) c.text else c.text2)
+                    if (on) Ico(Glyphs.check, 18.dp, width = 2.4f)
                 }
             }
         }
@@ -189,42 +173,21 @@ private fun Display() = Card {
     fun apply(v: Int) { prefs.scale = v.coerceIn(50, 200) }
     Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 4.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
         Bold("Scale everything", 19)
-        T("$shown%", 32, c.accent, FontWeight.SemiBold, lines = 1)
+        T("$shown%", 32, weight = FontWeight.SemiBold, lines = 1)
     }
-    Slider("Scale everything", prefs.scale, 50..200, step = 5, onChange = { shown = it }, onDone = ::apply)
+    Slider("Scale in percent", prefs.scale, 50..200, step = 5, onChange = { shown = it }, onDone = ::apply)
     val chips = @Composable { list: List<Int> -> Row(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.spacedBy(8.dp)) {
         for (v in list) {
             val on = v == prefs.scale
-            Box(Modifier.weight(1f).press { haptics.select(); apply(v) }.clip(CircleShape).background(if (on) c.accent else c.raised).defaultMinSize(minHeight = 46.dp).padding(horizontal = 4.dp), Alignment.Center) {
-                Bold("$v%", 17, if (on) c.onAccent else c.text, lines = 1)
+            Box(Modifier.weight(1f).press { haptics.select(); apply(v) }.clip(CircleShape).background(if (on) c.text else c.raised).defaultMinSize(minHeight = 48.dp).padding(horizontal = 4.dp), Alignment.Center) {
+                Bold("$v%", 17, if (on) c.bg else c.text, lines = 1)
             }
         }
     } }
     BoxWithConstraints {
         if (maxWidth >= 230.dp) chips(listOf(85, 100, 115, 130)) else Column { chips(listOf(85, 100)); chips(listOf(115, 130)) }
     }
-    FlowRow(Modifier.fillMaxWidth().padding(top = 14.dp), Arrangement.spacedBy(10.dp)) {
-        val focus = LocalFocusManager.current
-        var text by remember(prefs.scale) { mutableStateOf(prefs.scale.toString()) }
-        val typed = text.toIntOrNull()?.takeIf { it in 50..200 }
-        val ready = typed != null && typed != prefs.scale
-        fun use() { if (typed != null) { haptics.select(); focus.clearFocus(); apply(typed) } }
-        Box(Modifier.weight(1f).widthIn(min = 110.dp)) {
-            val shape = RoundedCornerShape(14.dp)
-            Row(Modifier.padding(top = 9.dp).fillMaxWidth().clip(shape).border(1.5.dp, if (text.isNotEmpty() && typed == null) c.bad else c.track, shape).defaultMinSize(minHeight = 58.dp).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                BasicTextField(text, { t -> text = t.filter { it.isDigit() }.take(3) }, Modifier.weight(1f).semantics { contentDescription = "Custom size" }, singleLine = true,
-                    textStyle = TextStyle(fontFamily = if (prefs.font == "system") FontFamily.Default else BARLOW, fontSize = 20.sp, fontWeight = FontWeight.Medium, color = c.text), cursorBrush = SolidColor(c.accent),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done), keyboardActions = KeyboardActions { use() })
-                T("%", 20, c.text2)
-            }
-            // The label sits on the outline
-            T("Custom size", 14, c.text2, modifier = Modifier.offset(x = 14.dp).background(c.card).padding(horizontal = 5.dp))
-        }
-        Box(Modifier.padding(top = 12.dp).press(enabled = ready, onClick = ::use).clip(CircleShape).background(if (ready) c.accent else c.accent.copy(alpha = .26f)).defaultMinSize(minHeight = 52.dp).padding(horizontal = 24.dp), Alignment.Center) {
-            Bold("Apply", 17, if (ready) c.onAccent else c.text)
-        }
-    }
-    T("Cards, buttons, icons and text grow or shrink together. Any value from 50% to 200%. Text size above still applies on top.", 15, c.text2, modifier = Modifier.padding(top = 12.dp, bottom = 18.dp))
+    T("Cards, buttons, icons and text grow or shrink together. Text size above still applies on top.", 15, c.text2, modifier = Modifier.padding(top = 12.dp, bottom = 18.dp))
     Rule()
     SwitchLine("Reduce motion", "Calms background animations across the app", prefs.calm) { prefs.calm = it }
 }
@@ -297,7 +260,7 @@ fun PillSheet(phone: Phone) {
         "Come back, open Permission and turn it on.",
     ).forEachIndexed { i, step ->
         Row(Modifier.padding(top = 14.dp)) {
-            Box(Modifier.size(28.dp).clip(CircleShape).background(c.accent), Alignment.Center) { Bold("${i + 1}", 16, c.onAccent) }
+            Box(Modifier.size(28.dp).clip(CircleShape).background(c.raised), Alignment.Center) { Bold("${i + 1}", 16) }
             T(step, 18, modifier = Modifier.padding(start = 12.dp, top = 2.dp))
         }
     }

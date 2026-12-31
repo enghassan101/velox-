@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.text.SpannableString
+import android.text.style.ForegroundColorSpan
 import android.text.style.RelativeSizeSpan
 import android.view.Gravity
 import android.view.MotionEvent
@@ -30,6 +31,7 @@ class SpeedPill private constructor(c: Context) {
         typeface = c.resources.getFont(R.font.barlow_600)
         textSize = 18f
         includeFontPadding = false
+        setTextColor(Color.WHITE)
         gravity = Gravity.CENTER
         minWidth = px(64)
         setPadding(px(12), px(6), px(12), px(6))
@@ -78,12 +80,13 @@ class SpeedPill private constructor(c: Context) {
         }
     }
 
-    fun set(speed: String, unit: String, over: Boolean) {
-        val s = SpannableString("$speed $unit")
+    /** Above the speed alert the limit takes the place of the unit, in red. */
+    fun set(speed: String, unit: String, limit: String?) {
+        val s = SpannableString("$speed ${limit ?: unit}")
         s.setSpan(RelativeSizeSpan(0.65f), speed.length, s.length, 0)
+        if (limit != null) s.setSpan(ForegroundColorSpan(0xFFFF5A6E.toInt()), speed.length, s.length, 0)
         view.text = s
         view.contentDescription = "Velox speed $s"
-        view.setTextColor(if (over) 0xFFFF5A6E.toInt() else Color.WHITE)
     }
     fun hide() { try { wm.removeView(view) } catch (e: RuntimeException) { } }
 

@@ -1,7 +1,9 @@
 package com.hassanahmad.velox
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** trips.txt holds random drives and what Velox 4.2.1 made of every single fix. */
@@ -34,6 +36,40 @@ class TripMathTest {
             }
         }
         assertEquals(9 * 260, fixes)
+    }
+
+    /** The alert goes by the numbers on screen, so it never says over 80 at 80. */
+    @Test fun overTheLimit() {
+        val u = SpeedUnit.KMH
+        val limit = 80 / u.perMs
+        assertFalse(u.over(80 / u.perMs, limit))
+        assertFalse(u.over(80.4 / u.perMs, limit))
+        assertTrue(u.over(80.6 / u.perMs, limit))
+        assertFalse("Off", u.over(200 / u.perMs, 0.0))
+        // The limit is stored as a float
+        for (unit in SpeedUnit.entries) for (n in 1..200) assertFalse("$n ${unit.label}", unit.over(n / unit.perMs, (n / unit.perMs).toFloat().toDouble()))
+    }
+
+    @Test fun warnsOncePerTime() {
+        val alert = SpeedAlert()
+        val u = SpeedUnit.KMH
+        fun at(kmh: Double) = alert.passes(kmh / u.perMs, 80 / u.perMs, u)
+        assertFalse(at(75.0))
+        assertTrue("Over the limit", at(82.0))
+        assertFalse("Still over", at(90.0))
+        assertFalse("Hovering", at(79.0) || at(82.0))
+        assertFalse(at(70.0))
+        assertTrue("Over again", at(82.0))
+    }
+
+    @Test fun everyNumberOnTheDialArrives() {
+        for (unit in SpeedUnit.entries) for (range in listOf("full", "city", "bike")) {
+            val n = unit.marks(range).size
+            for (i in 0 until n) {
+                assertEquals(0f, rise(0f, i, n), 0f)
+                assertEquals("${unit.label} $range, number $i", 1f, rise(1f, i, n), 1e-5f)
+            }
+        }
     }
 
     @Test fun helpers() {

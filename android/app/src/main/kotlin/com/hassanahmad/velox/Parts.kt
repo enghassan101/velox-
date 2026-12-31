@@ -116,6 +116,7 @@ object Glyphs {
     val target = Glyph("M2 12h3M19 12h3M12 2v3M12 19v3" + circle(12, 12, 7))
     val arrow = Glyph("", "M12 3l6 17-6-4-6 4z")
     val check = Glyph("M20 6 9 17l-5-5")
+    val pencil = Glyph("M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497zM15 5l4 4")
 }
 @Composable
 fun Ico(glyph: Glyph, size: Dp = 22.dp, tint: Color = V.c.text, modifier: Modifier = Modifier, width: Float = 1.75f) {
@@ -215,7 +216,7 @@ fun Choice(options: List<Pair<String, String>>, value: String, modifier: Modifie
             val fill by animateColorAsState(if (on) V.c.text else V.c.text.copy(alpha = 0f), soft())
             val ink = if (on) V.c.bg else V.c.text2
             Row(Modifier.weight(1f).clip(item).background(fill).selectable(on, remember { MutableInteractionSource() }, null, role = Role.RadioButton) { if (!on) { haptics.select(); onPick(key) } }
-                .defaultMinSize(minHeight = 44.dp).padding(horizontal = 2.dp), Arrangement.Center, Alignment.CenterVertically) {
+                .defaultMinSize(minHeight = 48.dp).padding(horizontal = 2.dp), Arrangement.Center, Alignment.CenterVertically) {
                 if (glyphs != null) { Ico(glyphs[i], 17.dp, ink); Spacer(Modifier.width(7.dp)) }
                 Bold(name, 16, ink, lines = 1)
             }
@@ -227,7 +228,7 @@ fun Choice(options: List<Pair<String, String>>, value: String, modifier: Modifie
 @Composable
 fun Preview(name: String, on: Boolean, modifier: Modifier, ratio: Float = 1.7f, background: Color = V.c.bg, onPick: () -> Unit, content: @Composable BoxScope.() -> Unit) {
     val haptics = V.haptics
-    val edge by animateColorAsState(if (on) V.c.accent else V.c.line, soft())
+    val edge by animateColorAsState(if (on) V.c.text else V.c.line, soft())
     Column(modifier.selectable(on, remember { MutableInteractionSource() }, null, role = Role.RadioButton) { if (!on) { haptics.select(); onPick() } }, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.fillMaxWidth().aspectRatio(ratio).clip(V.inner).background(background).border(if (on) 2.dp else 1.dp, edge, V.inner), Alignment.Center, content = content)
         T(name, 16, if (on) V.c.text else V.c.text2, if (on) FontWeight.SemiBold else FontWeight.Medium, Modifier.padding(top = 8.dp), lines = 1)

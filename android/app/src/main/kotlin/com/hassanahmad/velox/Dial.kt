@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.drawText
 import kotlin.math.cos
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sin
@@ -30,6 +31,8 @@ private const val SWEEP = 270f
 
 fun mix(a: Float, b: Float, t: Float) = a + (b - a) * t
 fun part(t: Float, from: Float, to: Float) = ((t - from) / (to - from)).coerceIn(0f, 1f)
+/** Numbers come in one after the other, and all of them get there. */
+fun rise(show: Float, i: Int, count: Int): Float { val from = .5f * i / max(count - 1, 1); return part(show, from, from + .5f) }
 /** Soft start, long soft landing. */
 fun glide(t: Float): Float { val s = t.pow(.8f); return s * s * s * (s * (6 * s - 15) + 10) }
 
@@ -74,8 +77,8 @@ private fun DrawScope.trail(color: Color, start: Float, f: Float, r: Float, widt
     rotate(FROM - 90, Offset(180 * k, 172 * k)) { arc(brush, 90f, f * SWEEP, r, width, k, alpha = alpha) }
 }
 
-/** The full dial. show fades in everything but the ring; f is the speed as a part of the scale. */
-fun DrawScope.dial(look: DialLook, c: Palette, f: Float, open: Float, show: Float) {
+/** The full dial. show fades in everything but the ring; f is the speed as a part of the scale. The ring only rests on screen when it is the Start button. */
+fun DrawScope.dial(look: DialLook, c: Palette, f: Float, open: Float, show: Float, ringed: Boolean = true) {
     val k = size.width / 360f
     val e = glide(open)
     val live = if (look.over) c.bad else c.accent
@@ -85,7 +88,8 @@ fun DrawScope.dial(look: DialLook, c: Palette, f: Float, open: Float, show: Floa
     val radius = when (look.style) { "arc" -> 150f; "ticks" -> 132f; else -> R }
     val gap = 90 * e
     val ring = lerp(c.accent, if (look.style == "ticks") c.line else c.track, part(e, .1f, .8f))
-    if (!minimal || show < 1f) arc(ring.copy(alpha = ring.alpha * if (minimal) 1 - show else 1f), -180 + gap / 2, 360 - gap, mix(IDLE_R, radius, e), mix(3f, width, e), k)
+    val seen = (if (minimal) 1 - show else 1f) * if (ringed) 1f else part(e, 0f, .3f)
+    if (seen > 0f) arc(ring.copy(alpha = ring.alpha * seen), -180 + gap / 2, 360 - gap, mix(IDLE_R, radius, e), mix(3f, width, e), k)
     if (show <= 0f || minimal) return
     val hand = FROM + f * SWEEP
     val lit = if (f > .001f) (f * (look.marks - 1) + 1e-4f).toInt() else -1
@@ -120,17 +124,16 @@ fun DrawScope.dial(look: DialLook, c: Palette, f: Float, open: Float, show: Floa
     look.limit?.let { ray(c.bad.copy(alpha = show), FROM + it * SWEEP, 132f, 168f, 3f, k) }
     val inner = if (look.style == "classic") 114f else 118f
     look.labels.forEachIndexed { i, text ->
-        val rise = part(show, i * .06f, i * .06f + .5f)
         val at = polar(FROM + i / (look.marks - 1f) * SWEEP, inner, k)
-        drawText(text, if (i <= lit) c.text else c.text3, Offset(at.x - text.size.width / 2f, at.y - text.size.height / 2f), rise)
+        drawText(text, if (i <= lit) c.text else c.text3, Offset(at.x - text.size.width / 2f, at.y - text.size.height / 2f), rise(show, i, look.labels.size))
     }
 }
 
-/** The opening: the hand runs once around and draws the Start ring behind it. */
-fun DrawScope.opening(c: Palette, t: Float) {
+/** The opening: the hand runs once around and draws the Start ring behind it. Without a Start ring, the line leaves again. */
+fun DrawScope.opening(c: Palette, t: Float, ringed: Boolean) {
     val k = size.width / 360f
     val f = glide(t)
-    if (f > 0f) arc(c.accent, 180f, 360 * f, IDLE_R, 3f, k, if (f < 1f) StrokeCap.Round else StrokeCap.Butt)
+    if (f > 0f) arc(c.accent.copy(alpha = if (ringed) 1f else 1 - part(t, .6f, 1f)), 180f, 360 * f, IDLE_R, 3f, k, if (f < 1f) StrokeCap.Round else StrokeCap.Butt)
     val length = 1 - part(t, .72f, 1f)
     if (length > 0f) ray(c.accent.copy(alpha = min(part(t, 0f, .05f), length * 5).coerceIn(0f, 1f)), 180 + 360 * f, mix(IDLE_R, 62f, length), mix(IDLE_R, 92f, length), 5f, k, StrokeCap.Round)
 }

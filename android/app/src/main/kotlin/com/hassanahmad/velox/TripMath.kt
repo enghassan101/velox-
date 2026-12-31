@@ -26,6 +26,8 @@ enum class SpeedUnit(
 
     fun marks(range: String) = when (range) { "city" -> city; "bike" -> bike; else -> full }
     fun speed(ms: Double) = (ms * perMs).roundToLong().toString()
+    /** Above the speed alert, by the whole numbers on screen: 80 is not over 80. */
+    fun over(ms: Double, limit: Double) = limit > 0 && (ms * perMs).roundToLong() > (limit * perMs).roundToLong()
     fun distance(km: Double): String { val d = km * perKm; return String.format(Locale.US, if (d < 100) "%.2f" else "%.1f", d) }
     companion object { fun of(key: String) = entries.firstOrNull { it.key == key } ?: KMH }
 }
@@ -55,6 +57,10 @@ class Pt(val t: Double, val lat: Double, val lon: Double, val v: Double, val alt
 enum class FixState { BAD, WEAK, GOOD }
 
 const val STALE_MS = 15000L
+/** This long without a good fix, the speed on screen is no longer true. */
+const val LOST_MS = 5000L
+/** Stands in for a speed nobody knows. */
+const val NO_SPEED = "--"
 const val MAX_ACC = 35.0
 const val MIN_TRIP_KM = 0.05
 
@@ -115,6 +121,16 @@ class Trip(val start: Long) {
         speed = v
         if (stepped || stopped) points.add(Pt(max(0.0, round((f.t - start) / 1000.0, 10.0)), round(f.lat, 1e6), round(f.lon, 1e6), round(v, 10.0), f.alt?.let { Math.round(it).toInt() }))
         return FixState.GOOD
+    }
+}
+
+/** Warns once each time the speed goes over the limit. Hovering around the limit is not a new time. */
+class SpeedAlert {
+    private var warned = false
+    fun passes(ms: Double, limit: Double, unit: SpeedUnit): Boolean {
+        if (unit.over(ms, limit)) { val first = !warned; warned = true; return first }
+        if (ms < limit - 0.8 || limit <= 0) warned = false
+        return false
     }
 }
 

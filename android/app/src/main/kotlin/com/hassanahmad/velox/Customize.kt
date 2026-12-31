@@ -97,7 +97,7 @@ fun Customize(padding: PaddingValues, back: () -> Unit) {
                     textStyle = TextStyle(fontFamily = if (prefs.font == "system") FontFamily.Default else BARLOW, fontSize = 18.sp, fontWeight = FontWeight.Medium, color = c.text), cursorBrush = SolidColor(c.accent),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions { focus.clearFocus() })
             }
-            if (query.isNotEmpty()) Box(Modifier.press("Clear") { query = "" }.size(36.dp).semantics { contentDescription = "Clear search" }, Alignment.Center) { Ico(Glyphs.close, 18.dp, c.text2) }
+            if (query.isNotEmpty()) Box(Modifier.press("Clear") { query = "" }.size(48.dp).semantics { contentDescription = "Clear search" }, Alignment.Center) { Ico(Glyphs.close, 18.dp, c.text2) }
         }
         var any = false
         for ((name, options) in sections) {

@@ -76,9 +76,12 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.runtime.State
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.min
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -95,7 +98,7 @@ fun MoveNeedle(motion: DialMotion) {
     val unit = V.prefs.unit
     val haptics = V.haptics
     val marks = unit.marks(V.prefs.range)
-    val target = (if (engine.tracking) engine.live.speed * unit.perMs else 0.0).toFloat()
+    val target = (if (engine.tracking && engine.live.known) engine.live.speed * unit.perMs else 0.0).toFloat()
     val shownUnit = remember { mutableStateOf(unit) }
     LaunchedEffect(target, unit, marks) {
         if (shownUnit.value != unit) { shownUnit.value = unit; motion.needle = target }
@@ -139,8 +142,7 @@ fun Drive(motion: DialMotion, act: DriveActions) {
         if (calm) motion.open = to else animate(700) { motion.open = mix(from, to, it) }
     }
     LaunchedEffect(engine.locks) { if (engine.locks > 0 && tracking) haptics.lock() }
-    val over by remember { derivedStateOf { engine.tracking && prefs.limit > 0 && motion.needle > prefs.limit * prefs.unit.perMs } }
-    LaunchedEffect(over) { if (over) haptics.alert() }
+    val over by remember { derivedStateOf { engine.tracking && engine.live.known && prefs.unit.over(motion.needle / prefs.unit.perMs, prefs.limit.toDouble()) } }
 
     val fade = Modifier.graphicsLayer { alpha = 1 - (1 - part(motion.intro, .4f, 1f)).pow(3) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -205,7 +207,7 @@ private fun Stage(motion: DialMotion, over: Boolean, act: DriveActions, modifier
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val tracking = engine.tracking
-    val number by remember { derivedStateOf { motion.needle.roundToInt() } }
+    val number by remember { derivedStateOf { if (engine.tracking && !engine.live.known) NO_SPEED else motion.needle.roundToInt().toString() } }
     fun toggle() {
         if (prefs.dial == "minimal") prefs.dial = prefs.lastDial else { prefs.lastDial = prefs.dial; prefs.dial = "minimal" }
         haptics.select()
@@ -224,47 +226,51 @@ private fun Stage(motion: DialMotion, over: Boolean, act: DriveActions, modifier
         val limit = if (prefs.limit > 0) dialFraction(prefs.limit * unit.perMs, marks).toFloat() else null
         val look = DialLook(prefs.dial, marks.size, if (prefs.dial == "arc") sparse else labels, limit, over, if (marks[1] == 20 || marks[1] == 2) 4 else 5)
         val show = { part(motion.open, .5f, 1f) }
+        val ringed = prefs.start == "ring"
         Box(Modifier.size(width, width / DIAL_RATIO)
-            .pointerInput(Unit) {
-                // Swipe the dial sideways to change units
-                var dx = 0f
-                detectHorizontalDragGestures(onDragStart = { dx = 0f }, onDragEnd = {
-                    if (abs(dx) > 50.dp.toPx()) { val all = SpeedUnit.entries; prefs.setUnit(all[Math.floorMod(prefs.unit.ordinal + if (dx < 0) 1 else -1, all.size)]); haptics.select() }
-                }) { change, by -> change.consume(); dx += by }
-            }
             .drawBehind {
-                if (motion.intro < 1f) opening(c, motion.intro)
-                else dial(look, c, dialFraction(motion.needle.toDouble(), marks).toFloat(), motion.open, show())
+                if (motion.intro < 1f) opening(c, motion.intro, ringed)
+                else dial(look, c, dialFraction(motion.needle.toDouble(), marks).toFloat(), motion.open, show(), ringed)
             }, Alignment.Center) {
             val centre = Modifier.offset(y = k * 2f)
             if (!tracking) {
                 val gone = Modifier.graphicsLayer { alpha = (1 - part(motion.open, 0f, .25f)) * (1 - (1 - part(motion.intro, .4f, 1f)).pow(3)) }
-                if (prefs.start == "ring") Box(gone.then(centre).size(k * 160f).press("Start tracking", shrink = .94f, onClick = act.start).clip(CircleShape), Alignment.Center) {
+                if (ringed) Box(gone.then(centre).size(k * 160f).press("Start tracking", shrink = .94f, onClick = act.start).clip(CircleShape), Alignment.Center) {
                     BasicText("Start", style = TextStyle(fontFamily = BARLOW, fontWeight = FontWeight.SemiBold, fontSize = textOf(38f)), color = { c.text })
-                } else Mark(k * 74f, gone.then(centre))
+                } else Mark(k * 96f, gone.then(centre))
             }
             val live = Modifier.graphicsLayer { alpha = part(motion.open, .55f, 1f) }
             if (tracking || motion.open > .5f) {
                 val big = prefs.dial == "minimal"
                 Column(live.then(centre).offset(y = k * if (big) 6f else 12f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.press("Switch view", shrink = .98f, onClick = ::toggle)) {
-                        BasicText(number.toString(), Modifier.semantics { contentDescription = "Speed $number ${unit.label}" }, numberStyle(textOf(if (big) 210f else 130f)).copy(letterSpacing = 0.em, lineHeight = .86.em), color = { if (over) c.bad else c.text }, maxLines = 1, softWrap = false)
+                        BasicText(number, Modifier.semantics { contentDescription = if (number == NO_SPEED) "Speed unknown" else "Speed $number ${unit.label}" }, numberStyle(textOf(if (big) 210f else 130f)).copy(letterSpacing = 0.em, lineHeight = .86.em), color = { c.text }, maxLines = 1, softWrap = false)
                     }
-                    Box(Modifier.offset(y = k * if (big) -26f else 0f).press("Change units") { prefs.setUnit(SpeedUnit.entries[(unit.ordinal + 1) % 3]); haptics.select() }.defaultMinSize(minHeight = 40.dp).padding(horizontal = 16.dp), Alignment.TopCenter) {
+                    Box(Modifier.offset(y = k * if (big) -26f else 0f).defaultMinSize(minHeight = 40.dp).padding(horizontal = 16.dp), Alignment.TopCenter) {
                         BasicText(unit.label, style = TextStyle(fontFamily = BARLOW, fontWeight = FontWeight.SemiBold, fontSize = textOf(19f)), color = { c.text2 })
                     }
                 }
+                if (over) OverTag(textOf(20f), k * 11f, live.then(centre).offset(y = k * if (big) -128f else -88f))
                 val heading = engine.live.heading
                 if (prefs.compass && heading != null) Row(live.align(Alignment.BottomCenter).padding(bottom = k * 8f).clearAndSetSemantics { contentDescription = "Heading ${cardinal(heading)}" }, verticalAlignment = Alignment.CenterVertically) {
                     val turn by animateFloatAsState(heading.toFloat(), soft(500))
                     Ico(Glyphs.arrow, 18.dp, c.accent, Modifier.graphicsLayer { rotationZ = turn })
                     Bold(cardinal(heading), 17, c.text2, Modifier.padding(start = 7.dp))
                 }
-                if (tracking) Box(live.align(Alignment.BottomEnd).press("HUD mode", shrink = .92f, onClick = act.hud).size(52.dp, 44.dp).clip(V.inner).background(c.raised).semantics { contentDescription = "HUD mode" }, Alignment.Center) {
-                    BasicText("HUD", style = TextStyle(fontFamily = BARLOW, fontWeight = FontWeight.SemiBold, fontSize = with(density) { 15.dp.toSp() }), color = { c.text })
-                }
             }
         }
+    }
+}
+
+/** Says that the speed is above the alert, so nobody has to know what red means. */
+@Composable
+private fun OverTag(size: TextUnit, pad: Dp, modifier: Modifier = Modifier) {
+    val c = V.c
+    val unit = V.prefs.unit
+    val limit = unit.speed(V.prefs.limit.toDouble())
+    Box(modifier.clip(CircleShape).background(c.bad).padding(horizontal = pad, vertical = pad * .3f)
+        .clearAndSetSemantics { contentDescription = "Over $limit ${unit.label}"; liveRegion = LiveRegionMode.Polite }) {
+        BasicText("Over $limit", style = TextStyle(fontFamily = BARLOW, fontWeight = FontWeight.SemiBold, fontSize = size), color = { c.onBad }, maxLines = 1)
     }
 }
 
@@ -281,7 +287,10 @@ private fun Dock(motion: DialMotion, roomy: Boolean, act: DriveActions, fade: Mo
         Column(Modifier.fillMaxWidth()) {
             if (tracking) {
                 if (prefs.stats && roomy) { Stats(); Gap(10) }
-                StopButton()
+                BoxWithConstraints {
+                    if (maxWidth >= 270.dp) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { StopButton(Modifier.weight(1f)); HudOpen(Modifier.size(76.dp, 62.dp), act.hud) }
+                    else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { StopButton(Modifier.fillMaxWidth()); HudOpen(Modifier.fillMaxWidth().height(56.dp), act.hud) }
+                }
             } else {
                 val last = engine.trips?.firstOrNull()
                 if (prefs.lastTrip && last != null && (roomy || prefs.start == "ring")) TripRow(last, "Last trip · " + duration(last.moving)) { act.trip(last) }
@@ -292,6 +301,11 @@ private fun Dock(motion: DialMotion, roomy: Boolean, act: DriveActions, fade: Mo
             }
         }
     }
+}
+
+@Composable
+private fun HudOpen(modifier: Modifier, open: () -> Unit) = Box(Modifier.press("HUD mode", onClick = open).then(modifier).clip(V.inner).background(V.c.raised).semantics { contentDescription = "HUD mode" }, Alignment.Center) {
+    Bold("HUD", 18, lines = 1)
 }
 
 @Composable
@@ -366,7 +380,7 @@ private fun tripTime(): State<Double> {
 
 /** Hold to stop, so a stray tap while driving can't end the trip. */
 @Composable
-private fun StopButton() {
+private fun StopButton(modifier: Modifier) {
     val engine = V.engine
     val haptics = V.haptics
     val c = V.c
@@ -374,10 +388,10 @@ private fun StopButton() {
     var hold by remember { mutableFloatStateOf(0f) }
     val held by remember { derivedStateOf { hold > .02f } }
     val time by tripTime()
-    val paused = V.prefs.autoPause && engine.live.moving > 0 && engine.live.speed == 0.0
+    val paused = V.prefs.autoPause && engine.live.moving > 0 && engine.live.known && engine.live.speed == 0.0
     fun stop() { haptics.stop(); engine.stop() }
     val ink = if (held) c.onAccent else c.text
-    Row(Modifier.fillMaxWidth().height(62.dp).clip(V.inner).background(c.raised)
+    Row(modifier.height(62.dp).clip(V.inner).background(c.raised)
         .drawBehind { drawRect(c.accent, size = Size(size.width * hold, size.height)) }
         .semantics(mergeDescendants = true) { onClick("Stop the trip") { stop(); true } }
         .pointerInput(Unit) {
@@ -425,15 +439,15 @@ fun Hud(motion: DialMotion, exit: () -> Unit) {
     var bar by remember { mutableStateOf(true) }
     var touched by remember { mutableStateOf(0) }
     LaunchedEffect(bar, touched) { if (bar) { delay(6000); bar = false } }
-    val number by remember { derivedStateOf { motion.needle.roundToInt() } }
-    val over = prefs.limit > 0 && engine.live.speed > prefs.limit
+    val number by remember { derivedStateOf { if (engine.live.known) motion.needle.roundToInt().toString() else NO_SPEED } }
     val density = LocalDensity.current
-    BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black).press("Controls", shrink = 1f) { bar = !bar }.semantics { contentDescription = "HUD speed $number" }, Alignment.Center) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black).press("Controls", shrink = 1f) { bar = !bar }.semantics { contentDescription = "HUD speed " + if (number == NO_SPEED) "unknown" else number }, Alignment.Center) {
         val size = min(maxWidth * .58f, maxHeight * .76f)
         Column(Modifier.padding(bottom = if (bar) 64.dp else 0.dp).graphicsLayer { scaleY = if (prefs.mirror) -1f else 1f }, horizontalAlignment = Alignment.CenterHorizontally) {
-            BasicText(number.toString(), style = numberStyle(with(density) { size.toSp() }).copy(lineHeight = .84.em, lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)), overflow = TextOverflow.Visible, color = { if (over) Color(0xFFFF3049) else Color.White }, maxLines = 1, softWrap = false)
+            BasicText(number, style = numberStyle(with(density) { size.toSp() }).copy(lineHeight = .84.em, lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)), overflow = TextOverflow.Visible, color = { Color.White }, maxLines = 1, softWrap = false)
             // It says so when the speed can't be trusted
-            T(if (engine.status.gps == Gps.LOCK) prefs.unit.label else engine.status.text, 28, Color(0xFFC9C8C3), FontWeight.SemiBold)
+            if (engine.over) OverTag(26.sp, 16.dp)
+            else T(if (engine.status.gps == Gps.LOCK) prefs.unit.label else engine.status.text, 28, Color(0xFFC9C8C3), FontWeight.SemiBold)
         }
         if (bar) Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color(0xE0000000)).padding(18.dp), Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
             T("Lay the phone flat under the windshield, screen up", 16, Color(0xFFA6A5A0), modifier = Modifier.weight(1f, false))
@@ -453,14 +467,14 @@ fun Small(motion: DialMotion) {
     val engine = V.engine
     val prefs = V.prefs
     val c = V.c
-    val number by remember { derivedStateOf { motion.needle.roundToInt() } }
-    val over = prefs.limit > 0 && engine.live.speed > prefs.limit
+    val number by remember { derivedStateOf { if (engine.live.known) motion.needle.roundToInt().toString() else NO_SPEED } }
+    val over = engine.over
     val density = LocalDensity.current
     BoxWithConstraints(Modifier.fillMaxSize().background(c.bg), Alignment.Center) {
         val h = min(maxHeight, maxWidth / 2)
         Row {
-            BasicText(number.toString(), Modifier.alignByBaseline(), numberStyle(with(density) { (h * .84f).toSp() }), color = { if (over) c.bad else c.text }, maxLines = 1)
-            BasicText(prefs.unit.label, Modifier.alignByBaseline().padding(start = h * .06f), TextStyle(fontFamily = BARLOW, fontWeight = FontWeight.SemiBold, fontSize = with(density) { (h * .22f).toSp() }), color = { c.text2 })
+            BasicText(number, Modifier.alignByBaseline(), numberStyle(with(density) { (h * .84f).toSp() }), color = { c.text }, maxLines = 1)
+            BasicText(if (over) "over " + prefs.unit.speed(prefs.limit.toDouble()) else prefs.unit.label, Modifier.alignByBaseline().padding(start = h * .06f), TextStyle(fontFamily = BARLOW, fontWeight = FontWeight.SemiBold, fontSize = with(density) { (h * .22f).toSp() }), color = { if (over) c.bad else c.text2 }, maxLines = 1)
         }
     }
 }

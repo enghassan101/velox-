@@ -488,17 +488,13 @@ def suite_looks():
     scroll_to("100%")
     tap("100%", True)
     time.sleep(1)
-    for size in ("150", "200"):
-        scroll_to("Custom size", False)
-        tap("Custom size")
-        time.sleep(1)
-        for _ in range(3):
-            key("DEL")
-        adb("shell", "input", "text", size)
-        time.sleep(1)
-        shot("custom-size")
-        key("ENTER")
+    for size in (150, 200):
+        # Any other size comes from the slider, which runs from 50 to 200
+        scroll_to("Scale in percent")
+        left, top, right, bottom = wait_for("Scale in percent")
+        press(left + 14 + (right - left - 28) * (size - 50) // 150, (top + bottom) // 2)
         time.sleep(1.5)
+        wait_for(f"{size}%", True)
         shot(f"scale-{size}")
         scroll_to("Units")
         shot(f"scale-{size}-settings")

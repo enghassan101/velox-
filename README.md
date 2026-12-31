@@ -26,11 +26,12 @@ The app uses the package ID `com.hassanahmad.velox.preview`, so it installs next
 - Fixes worse than ±35 m do not count toward speed or distance.
 - Distance only grows once you move further than the GPS noise, so standing still adds nothing.
 - Speed comes from the GPS chip. When a phone gives none, Velox works it out from distance and time.
-- If no good fix arrives for 15 seconds, speed drops to 0 and the status shows **No signal**.
+- If no good fix arrives for 5 seconds, as in a tunnel, the speed shows **--** and the status **No signal**: an unknown speed is never shown as 0.
 - Auto pause (on by default) leaves stops out of the trip time and the average. Turn it off in Settings to count them.
 - The app has no internet permission: nothing about where you drive can leave the phone.
 - Tap the GPS status for accuracy, fix rate, altitude, position, satellites and signal strength.
-- Hold the main button to stop a trip, so a stray tap while driving can't end it. Tap the unit or swipe the dial to change units. Tap the speed for the minimal view.
+- Hold the main button to stop a trip, so a stray tap while driving can't end it. Tap the speed for the minimal view.
+- Units change in Settings only, so a stray touch on the dial can't switch them.
 
 ## Customize
 
@@ -44,22 +45,26 @@ The app uses the package ID `com.hassanahmad.velox.preview`, so it installs next
 
 Red is kept for the speed alert, whatever the accent.
 
+## Speed alert
+
+Set a speed in **Settings > Driving**. Above it the dial turns red and says so in words, such as **Over 80**, and the phone buzzes twice. It buzzes with another app in front or the phone on silent too, unless you turn off **Haptics**. It warns again once you have slowed down and pass the limit another time.
+
 ## Pinned speed
 
 Velox can keep the current speed in sight when you leave it during a trip. Choose how in Settings:
 
 - **Bar**: a live chip in the status bar (Android 16 or later). Android decides where it sits and when it shrinks to an icon.
-- **Float**: a small picture in picture window over other apps, no permission needed. For an even smaller pill, tap **Set up** in Settings: Android locks the *display over other apps* permission for apps installed outside the Play Store until you choose **App info > ⋮ > Allow restricted settings**. The pill can be dragged anywhere, turns red above the speed alert and opens Velox when tapped.
+- **Float**: a small picture in picture window over other apps, no permission needed. For an even smaller pill, tap **Set up** in Settings: Android locks the *display over other apps* permission for apps installed outside the Play Store until you choose **App info > ⋮ > Allow restricted settings**. The pill can be dragged anywhere, shows the limit in red above the speed alert and opens Velox when tapped.
 - **Off**: only the recording notification.
 
 ## HUD
 
-Tap **HUD** beside the dial during a trip and lay the phone flat under the windshield, screen up. The speed is mirrored, so the reflection reads the right way round. If it looks upside down, turn the phone around. The screen goes to full brightness and stays sideways. It works best at night. Tap the screen for controls, or go back to leave.
+Tap **HUD** next to the stop button during a trip and lay the phone flat under the windshield, screen up. The speed is mirrored, so the reflection reads the right way round. If it looks upside down, turn the phone around. The screen goes to full brightness and stays sideways. It works best at night. Tap the screen for controls, or go back to leave.
 
 ## Trips
 
-- Stopping a trip saves it and opens it: route coloured by speed, speed over time (drag across it to find the spot on the route), distance, average, top speed, highest point, moving and total time.
-- Trips can be renamed, deleted and exported as GPX. Trips under 50 m are not kept.
+- Stopping a trip saves it and opens it: route coloured by speed, speed over time with the top speed and the trip time at its edges (drag across it to find the spot on the route), distance, average, top speed, highest point, moving and total time.
+- Tap the name or the pencil to rename a trip. Trips can also be deleted and exported as GPX. Trips under 50 m are not kept.
 - Routes are drawn without a street map. Uninstalling the app deletes the trips, so export what you want to keep.
 - A foreground service records, so routes have no gaps with the screen off or another app in front.
 - A trip cut short by a crash or a closed app is saved on the next launch.
@@ -75,7 +80,7 @@ Tap **HUD** beside the dial during a trip and lay the phone flat under the winds
 | `android/app/src/main/kotlin/.../WebImport.kt` | Brings trips over from the web based 4.x app, once |
 | `android/app/src/main/kotlin/.../Dial.kt` | The dials and their movement |
 | `android/app/src/main/kotlin/.../Customize.kt` | The Customize page |
-| `tests/android.py` | Emulator tests: a drive, the update from 4.2.1, a picture of every style |
+| `tests/android.py` | Emulator tests: a drive, the update from 4.2.1, a picture of every style, and what must hold while driving |
 | `index.html`, `sw.js`, `manifest.json` | The web version |
 | `tests/dashboard.py` | Browser test of the web version |
 | `fonts/` | Bebas Neue and Barlow Condensed (SIL Open Font License) |
@@ -91,11 +96,11 @@ sdkmanager "platforms;android-37.2" "build-tools;37.0.0"
 android/build.sh
 ```
 
-The script runs the unit tests, which replay recorded drives and compare every fix with what 4.2.1 made of it, then writes a signed `build/android/velox-universal.apk` and verifies it. Local builds create or reuse a preview key at `~/.android/velox-preview.p12` (set `VELOX_PREVIEW_STORE` to move it). To sign for the original package ID, set `VELOX_KEYSTORE`, `VELOX_KEY_ALIAS`, `VELOX_STORE_PASS` and optionally `VELOX_KEY_PASS`. Keep keys and passwords out of Git.
+The script runs Android's code checks and the unit tests, which replay recorded drives and compare every fix with what 4.2.1 made of it, then writes a signed `build/android/velox-universal.apk` and verifies it. Local builds create or reuse a preview key at `~/.android/velox-preview.p12` (set `VELOX_PREVIEW_STORE` to move it). To sign for the original package ID, set `VELOX_KEYSTORE`, `VELOX_KEY_ALIAS`, `VELOX_STORE_PASS` and optionally `VELOX_KEY_PASS`. Keep keys and passwords out of Git.
 
-In GitHub Actions the preview key comes from the `VELOX_PREVIEW_P12` repository secret (the base64 of the `.p12` file), so every release installs over the last one. Without it, each build gets a temporary key and you must uninstall before updating.
+In GitHub Actions the preview key comes from the `VELOX_PREVIEW_P12` repository secret (the base64 of the `.p12` file), so every release installs over the last one. A build signed with any other key fails and is not published.
 
-GitHub Actions tests the web version in a browser, builds the APK, and runs three suites on Android 17 emulators. Every push to `main`, or a manual run of **Build Velox**, publishes the APK as a GitHub Release.
+GitHub Actions tests the web version in a browser, builds the APK, and runs four suites on Android 17 emulators. Every push to `main` publishes the APK as a GitHub Release. A manual run of **Build Velox** only tests, unless you tick the release box.
 
 ## Web version
 
