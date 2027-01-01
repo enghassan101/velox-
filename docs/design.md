@@ -239,7 +239,7 @@ Both are the real `dial()` with `open` and `show` at 1, at 41% of the dial's ran
 | Dial style | large dial redraws in place |
 | Dial up to | numbers and shown speed change |
 | Glow | existing `glow()` behind both dials; 60% as strong on light |
-| Corners | a sample under the scale: two shapes 48 tall, "Export GPX" (filled `text`) and "HUD" (filled `raised`), radius `V.inner`, updating live; not tappable, hidden from screen readers |
+| Corners | a sample under the scale: two shapes 48 tall, "Buttons look like this" (filled `text`) and "HUD" (filled `raised`), radius `V.inner`, updating live; not tappable, hidden from screen readers |
 
 ### Accent dots
 

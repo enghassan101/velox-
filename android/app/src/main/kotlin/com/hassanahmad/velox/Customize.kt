@@ -170,9 +170,10 @@ private fun StillDial(style: String, colors: Palette, width: Dp, modifier: Modif
 /**
  * Choices in columns, with one mark that slides to the chosen one, also from line to line. The columns
  * share the width, or with [edge] the outer ones stand that far in. No choice is wider than [reach].
+ * [lift] brings the mark nearer to its choice.
  */
 @Composable
-private fun Marked(count: Int, chosen: Int, columns: Int, modifier: Modifier = Modifier, edge: Dp? = null, reach: Dp = 400.dp, item: @Composable (Int) -> Unit) {
+private fun Marked(count: Int, chosen: Int, columns: Int, modifier: Modifier = Modifier, edge: Dp? = null, reach: Dp = 400.dp, lift: Dp = 0.dp, item: @Composable (Int) -> Unit) {
     val accent = V.c.accent
     val at = animateFloatAsState(chosen.coerceAtLeast(0).toFloat(), choiceSpring())
     var marks by remember { mutableStateOf(emptyList<Rect>()) }
@@ -196,7 +197,7 @@ private fun Marked(count: Int, chosen: Int, columns: Int, modifier: Modifier = M
         val across = 4.dp.toPx()
         marks = List(count) {
             val left = first + it % columns * pitch - across / 2
-            val bottom = (it / columns + 1f) * tall
+            val bottom = (it / columns + 1f) * tall - lift.toPx()
             Rect(left, bottom - 8.dp.toPx(), left + across, bottom)
         }
         layout(limits.maxWidth, (count + columns - 1) / columns * tall) {
@@ -253,7 +254,7 @@ private fun Accents(width: Dp) {
     val least = maxOf(48f, 4800f / prefs.scale).dp
     // The outer dots end on the margins. One line only if nine targets fit, else five and four
     val columns = if ((width - 28.dp) / 8 >= least) 9 else 5
-    Marked(keys.size, keys.indexOf(prefs.accent), columns, edge = 14.dp, reach = least) { i ->
+    Marked(keys.size, keys.indexOf(prefs.accent), columns, edge = 14.dp, reach = least, lift = 12.dp) { i ->
         val key = keys[i]
         val on = prefs.accent == key
         val name = ACCENTS.firstOrNull { it.key == key }?.name ?: "Custom colour"
@@ -311,7 +312,7 @@ private fun Corners() {
         Gap(4)
         Row(Modifier.fillMaxWidth().clearAndSetSemantics {}, Arrangement.spacedBy(12.dp)) {
             Box(Modifier.weight(1f).defaultMinSize(minHeight = 48.dp).clip(V.inner).background(c.text).padding(horizontal = 4.dp), Alignment.Center) {
-                T("Export GPX", 16, c.bg, FontWeight.SemiBold, align = TextAlign.Center)
+                T("Buttons look like this", 16, c.bg, FontWeight.SemiBold, align = TextAlign.Center)
             }
             Box(Modifier.defaultMinSize(minHeight = 48.dp).clip(V.inner).background(c.raised).padding(horizontal = 16.dp), Alignment.Center) {
                 T("HUD", 16, c.text, FontWeight.SemiBold, lines = 1)
