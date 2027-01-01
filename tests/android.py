@@ -150,11 +150,36 @@ def swipe_home(app=package):
     return False
 
 
-def pixel(x, y):
+def screen():
     """Raw screencap: a 16 byte header, then RGBA."""
-    raw = subprocess.run(["adb", "exec-out", "screencap"], capture_output=True, timeout=40, check=True).stdout
+    return subprocess.run(["adb", "exec-out", "screencap"], capture_output=True, timeout=40, check=True).stdout
+
+
+def pixel(x, y, raw=None):
+    raw = raw or screen()
     at = 16 + (y * int.from_bytes(raw[:4], "little") + x) * 4
     return tuple(raw[at:at + 3])
+
+
+def held(label, name, exact=False):
+    """Rests a finger on a control, which must change while held. The screen at rest and while held."""
+    left, top, right, bottom = box = wait_for(label, exact)
+    x, y = centre(box)
+    inside = [(i, j) for j in range(top, bottom, 2) for i in range(left, right, 2)]
+    rest = screen()
+    finger = subprocess.Popen(["adb", "shell", "input", "swipe", *map(str, (x, y, x, y, 4000))])
+    deadline = time.monotonic() + 3
+    answers = False
+    while not answers and time.monotonic() < deadline:
+        time.sleep(.3)  # also lets the change settle once the finger is down
+        down = screen()
+        answers = any(pixel(*at, rest) != pixel(*at, down) for at in inside)
+    time.sleep(.2)
+    down = screen()
+    shot(name)
+    finger.wait(timeout=40)
+    assert answers, f"{label!r} does not answer a resting finger"
+    return rest, down
 
 
 def light():
@@ -506,13 +531,22 @@ def suite_looks():
     wait_for("Total")
     time.sleep(1)
     shot("trip-dark")
+    # A held button fills; at rest it is bare page. Letting go goes back
+    left, top, _, bottom = wait_for("Back", True)
+    inside, middle = left + 8, (top + bottom) // 2  # in the circle, clear of the icon
+    rest, down = held("Back", "held-back", True)
+    assert pixel(inside, middle, rest) == pixel(8, middle, rest), "Back is filled at rest"
+    assert pixel(inside, middle, down) != pixel(8, middle, down), "Back does not fill while held"
+    tap("Last trip")
+    wait_for("Total")
+    time.sleep(1)
     swipe(206, 700, 206, 100, 900)
     time.sleep(1)
     shot("trip-dark-2")
     back()
     time.sleep(1)
     shot("idle-last-trip")
-    tap("Trips", True)
+    held("Trips", "held-tab", True)
     time.sleep(1)
     shot("trips-dark")
 

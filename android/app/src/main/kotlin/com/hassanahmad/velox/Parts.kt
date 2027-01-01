@@ -1,6 +1,7 @@
 package com.hassanahmad.velox
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -12,8 +13,10 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.horizontalDrag
+import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -35,6 +38,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,16 +47,22 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.input.pointer.pointerInput
@@ -73,6 +84,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 val EASE = CubicBezierEasing(.22f, 1f, .36f, 1f)
 @Composable fun <T> soft(ms: Int = 300) = tween<T>(if (V.calm) 0 else ms, easing = EASE)
@@ -145,24 +159,76 @@ fun Mark(size: Dp, modifier: Modifier = Modifier) {
 }
 
 /* ── Touch ── */
+/** How far a control is pressed, 0 to 1. A quick tap still shows, a scroll that takes the finger ends it at once. */
+@Composable
+fun pressed(source: InteractionSource): State<Float> {
+    val amount = remember(source) { Animatable(0f) }
+    val rise by rememberUpdatedState(soft<Float>(100))
+    val fall by rememberUpdatedState(soft<Float>(150))
+    // Not keyed on Reduce motion: a control that switches it must still come back up
+    LaunchedEffect(source) {
+        val fingers = mutableListOf<PressInteraction.Press>()
+        var job: Job? = null
+        source.interactions.collect {
+            when (it) {
+                is PressInteraction.Press -> {
+                    fingers.add(it)
+                    job?.cancel()
+                    job = launch { amount.animateTo(1f, rise); delay(100) }
+                }
+                is PressInteraction.Release -> {
+                    fingers.remove(it.press)
+                    val shown = job
+                    if (fingers.isEmpty()) job = launch { shown?.join(); amount.animateTo(0f, fall) }
+                }
+                is PressInteraction.Cancel -> {
+                    fingers.remove(it.press)
+                    if (fingers.isEmpty()) { job?.cancel(); job = launch { amount.snapTo(0f) } }
+                }
+            }
+        }
+    }
+    return amount.asState()
+}
+/** The fill behind a pressed control, and the outline of a focused one. */
+@Composable
+fun Modifier.pressFill(amount: () -> Float, color: Color, shape: Shape, bleed: Dp = 0.dp, focused: () -> Boolean = { false }): Modifier {
+    val ink = V.c.text
+    val ring = V.inner
+    return drawBehind {
+        val out = bleed.toPx()
+        val wide = Size(size.width + 2 * out, size.height)
+        val a = amount()
+        if (a > 0f) translate(-out) { drawOutline(shape.createOutline(wide, layoutDirection, this), color, a) }
+        if (focused()) {
+            val gap = 3.dp.toPx() // the middle of a 2 dp line that starts 2 dp outside
+            translate(-out - gap, -gap) { drawOutline(ring.createOutline(Size(wide.width + 2 * gap, wide.height + 2 * gap), layoutDirection, this), ink, style = Stroke(2.dp.toPx())) }
+        }
+    }
+}
 /** A tap with a soft press instead of a ripple. */
 @Composable
 fun Modifier.press(label: String? = null, enabled: Boolean = true, shrink: Float = .97f, onClick: () -> Unit): Modifier {
     val source = remember { MutableInteractionSource() }
-    val down by source.collectIsPressedAsState()
-    val by by animateFloatAsState(if (down) shrink else 1f, soft(220))
-    return graphicsLayer { scaleX = by; scaleY = by; alpha = 1f - (1f - by) * 6f }
+    val down by pressed(source)
+    return graphicsLayer { val by = 1f - (1f - shrink) * down; scaleX = by; scaleY = by; alpha = 1f - (1f - by) * 6f }
         .clickable(source, null, enabled, label, Role.Button, onClick)
 }
 @Composable
 fun Button(text: String, modifier: Modifier = Modifier, solid: Boolean = false, color: Color = V.c.text, enabled: Boolean = true, onClick: () -> Unit) =
-    Box(modifier.press(enabled = enabled, onClick = onClick).clip(V.inner).background(if (solid) V.c.text else V.c.raised).defaultMinSize(minHeight = 48.dp).padding(horizontal = 20.dp), Alignment.Center) {
+    Box(modifier.press(enabled = enabled, onClick = onClick).alpha(if (enabled) 1f else .38f).clip(V.inner).background(if (solid) V.c.text else V.c.raised).defaultMinSize(minHeight = 48.dp).padding(horizontal = 20.dp), Alignment.Center) {
         Bold(text, 16, if (solid) V.c.bg else color, lines = 1)
     }
 @Composable
-fun RoundButton(glyph: Glyph, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) =
-    Box(modifier.press(shrink = .92f, onClick = onClick).size(48.dp).clip(CircleShape).background(V.c.card).border(1.dp, V.c.line, CircleShape)
-        .semantics { contentDescription = label }, Alignment.Center) { Ico(glyph) }
+fun RoundButton(glyph: Glyph, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val down by pressed(source)
+    val focus by source.collectIsFocusedAsState()
+    Box(modifier.clickable(source, null, role = Role.Button, onClick = onClick).size(48.dp).pressFill({ down }, V.c.raised, CircleShape, focused = { focus })
+        .semantics { contentDescription = label }, Alignment.Center) {
+        Ico(glyph, modifier = Modifier.graphicsLayer { val by = 1f - .08f * down; scaleX = by; scaleY = by })
+    }
+}
 
 /* ── Cards ── */
 @Composable
@@ -215,7 +281,10 @@ fun Choice(options: List<Pair<String, String>>, value: String, modifier: Modifie
             val on = key == value
             val fill by animateColorAsState(if (on) V.c.text else V.c.text.copy(alpha = 0f), soft())
             val ink = if (on) V.c.bg else V.c.text2
-            Row(Modifier.weight(1f).clip(item).background(fill).selectable(on, remember { MutableInteractionSource() }, null, role = Role.RadioButton) { if (!on) { haptics.select(); onPick(key) } }
+            val source = remember { MutableInteractionSource() }
+            val down by pressed(source)
+            Row(Modifier.weight(1f).selectable(on, source, null, role = Role.RadioButton) { if (!on) { haptics.select(); onPick(key) } }
+                .graphicsLayer { val by = 1f - .06f * down; scaleX = by; scaleY = by }.clip(item).background(fill)
                 .defaultMinSize(minHeight = 48.dp).padding(horizontal = 2.dp), Arrangement.Center, Alignment.CenterVertically) {
                 if (glyphs != null) { Ico(glyphs[i], 17.dp, ink); Spacer(Modifier.width(7.dp)) }
                 Bold(name, 16, ink, lines = 1)
@@ -229,7 +298,10 @@ fun Choice(options: List<Pair<String, String>>, value: String, modifier: Modifie
 fun Preview(name: String, on: Boolean, modifier: Modifier, ratio: Float = 1.7f, background: Color = V.c.bg, onPick: () -> Unit, content: @Composable BoxScope.() -> Unit) {
     val haptics = V.haptics
     val edge by animateColorAsState(if (on) V.c.text else V.c.line, soft())
-    Column(modifier.selectable(on, remember { MutableInteractionSource() }, null, role = Role.RadioButton) { if (!on) { haptics.select(); onPick() } }, horizontalAlignment = Alignment.CenterHorizontally) {
+    val source = remember { MutableInteractionSource() }
+    val down by pressed(source)
+    Column(modifier.selectable(on, source, null, role = Role.RadioButton) { if (!on) { haptics.select(); onPick() } }
+        .graphicsLayer { val by = 1f - .06f * down; scaleX = by; scaleY = by }, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.fillMaxWidth().aspectRatio(ratio).clip(V.inner).background(background).border(if (on) 2.dp else 1.dp, edge, V.inner), Alignment.Center, content = content)
         T(name, 16, if (on) V.c.text else V.c.text2, if (on) FontWeight.SemiBold else FontWeight.Medium, Modifier.padding(top = 8.dp), lines = 1)
     }
@@ -245,6 +317,8 @@ fun Slider(label: String, value: Int, range: IntRange, modifier: Modifier = Modi
     val change by rememberUpdatedState(onChange)
     val done by rememberUpdatedState(onDone)
     val current by rememberUpdatedState(value)
+    val grip = remember { MutableInteractionSource() }
+    val grown by pressed(grip)
     Canvas(modifier.fillMaxWidth().height(48.dp)
         .semantics {
             contentDescription = label
@@ -257,12 +331,20 @@ fun Slider(label: String, value: Int, range: IntRange, modifier: Modifier = Modi
             fun move(x: Float) { val n = at(x); if (n != (held ?: current)) haptics.detent(.35f); held = n; change(n) }
             awaitEachGesture {
                 val down = awaitFirstDown()
-                // Sideways moves are the slider's, up and down still scrolls the page
-                val drag = awaitHorizontalTouchSlopOrCancellation(down.id) { p, _ -> p.consume() }
-                if (drag != null) {
-                    move(drag.position.x)
-                    horizontalDrag(drag.id) { it.consume(); move(it.position.x) }
-                } else if (currentEvent.changes.none { it.pressed || it.isConsumed }) move(down.position.x)
+                val touch = PressInteraction.Press(down.position)
+                grip.tryEmit(touch)
+                var kept = false
+                try {
+                    // Sideways moves are the slider's, up and down still scrolls the page
+                    val drag = awaitHorizontalTouchSlopOrCancellation(down.id) { p, _ -> p.consume() }
+                    if (drag != null) {
+                        kept = true
+                        move(drag.position.x)
+                        horizontalDrag(drag.id) { it.consume(); move(it.position.x) }
+                    } else if (currentEvent.changes.none { it.pressed || it.isConsumed }) { kept = true; move(down.position.x) }
+                } finally {
+                    grip.tryEmit(if (kept) PressInteraction.Release(touch) else PressInteraction.Cancel(touch))
+                }
                 held?.let { done(it) }
                 held = null
             }
@@ -276,8 +358,9 @@ fun Slider(label: String, value: Int, range: IntRange, modifier: Modifier = Modi
             drawLine(c.track, Offset(pad, y), Offset(size.width - pad, y), w, StrokeCap.Round)
             drawLine(c.accent, Offset(pad, y), Offset(x, y), w, StrokeCap.Round)
         }
-        drawCircle(Color.Black.copy(alpha = .28f), 13.5.dp.toPx(), Offset(x, y + 1.dp.toPx()))
-        drawCircle(if (c.dark || track != null) Color(0xFFF4F3F0) else c.text, 12.dp.toPx(), Offset(x, y))
+        val more = grown.dp.toPx()
+        drawCircle(Color.Black.copy(alpha = .28f), 13.5.dp.toPx() + more, Offset(x, y + 1.dp.toPx()))
+        drawCircle(if (c.dark || track != null) Color(0xFFF4F3F0) else c.text, 12.dp.toPx() + more, Offset(x, y))
     }
 }
 

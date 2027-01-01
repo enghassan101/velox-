@@ -128,7 +128,7 @@ Verify:
 - Builder: `git diff --stat` shows only `SRC/Ui.kt` for this task.
 - Main session (run B): `drive` and `safety` green. If `safety` now fails "HUD has no words above the speed limit", that check was being met by Drive underneath: fix the HUD's own semantics in `SRC/Drive.kt` (give `OverTag` its own node); never loosen the check.
 
-### [ ] T3: One pressed, focused and disabled state for shared controls
+### [x] T3: One pressed, focused and disabled state for shared controls
 Covers: A1, L2
 Depends on: T2
 Files: `SRC/Parts.kt` (modify), `tests/android.py` (modify)
