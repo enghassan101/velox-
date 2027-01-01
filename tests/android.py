@@ -686,21 +686,21 @@ def suite_looks():
     scroll_top()
 
     tap("Customize")
-    wait_for("Search options")
+    wait_for("Accent", True)  # only the open page has these, not the row under it
+    wait_for("Classic", True)
+    assert not any("Search options" in v for v, _ in nodes()), "The search field is still there"
     time.sleep(1)
     shot("customize-1")
     for n in range(2, 7):
         swipe(206, 760, 206, 160, 1200)
         time.sleep(1)
         shot(f"customize-{n}")
+    for label in ("Accent", "Theme", "Background", "Font", "Corner rounding", "Glow", "Dial range", "Start control", "Trip stats"):
+        scroll_to(label)
     for _ in range(9):
         swipe(206, 250, 206, 780, 150)
     time.sleep(1)
-    tap("Search options")
-    adb("shell", "input", "text", "accent")
-    time.sleep(1)
-    shot("search")
-    assert not any(v == "Background" for v, _ in nodes()), "Search shows everything"
+    shot("search")  # the search field is gone: the top of the page
     tap("Lime")
     time.sleep(1)
     shot("lime")
@@ -708,8 +708,6 @@ def suite_looks():
     time.sleep(1)
     shot("custom-colour")
     tap("Lime")
-    tap("Clear search")
-    back() if "mInputShown=true" in adb("shell", "dumpsys", "input_method") else None
     scroll_to("Ink")
     tap("Ink", True)
     for name in ("Arc", "Slide"):
@@ -755,6 +753,7 @@ def suite_looks():
     # The theme can be fixed too
     tap("Settings")
     tap("Customize")
+    scroll_to("Dark")
     tap("Dark", True)
     time.sleep(1.5)
     assert not light(), "Dark does not win over a light phone"

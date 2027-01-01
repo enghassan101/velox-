@@ -365,7 +365,7 @@ Verify:
 
 # Customize (release 1, done after T8 and before T9)
 
-### [ ] T16: Customize opens on a live dial, four styles and the accents
+### [x] T16: Customize opens on a live dial, four styles and the accents
 Covers: M11, M12, M6, X3, A1, L2
 Depends on: T8
 Files: `SRC/Customize.kt`, `tests/android.py` (modify)
