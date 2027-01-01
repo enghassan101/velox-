@@ -163,7 +163,7 @@ Verify:
 - Builder: `grep -n "onSaved" android/app/src/main/kotlin/com/hassanahmad/velox/MainActivity.kt` shows `ui.show`.
 - Main session (run B): all suites green. Owner [Ph] on test build 1: a held row and tab change at once; a scroll starting on a row does not open it; the stop vibration is felt in full; no vibration with Haptics off.
 
-### [ ] T5: Neutral switch, row style and the choose-one row
+### [x] T5: Neutral switch, row style and the choose-one row
 Covers: A1, A2, M6, M7, M10, M12
 Depends on: T3
 Files: `SRC/Parts.kt` (modify), `SRC/Controls.kt` (create)

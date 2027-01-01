@@ -58,6 +58,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -110,7 +111,7 @@ fun Num(text: String, size: Int, unit: String = "", color: Color = V.c.text, mod
 @Composable
 fun Cap(text: String, modifier: Modifier = Modifier) = T(text, 15, V.c.text2, modifier = modifier, lines = 1)
 @Composable
-fun Section(text: String) = Bold(text, 17, V.c.text2, Modifier.fillMaxWidth().padding(start = 4.dp, top = 30.dp, bottom = 10.dp).semantics { heading() }, 1)
+fun Section(text: String) = Bold(text, 16, V.c.text2, Modifier.fillMaxWidth().padding(start = 4.dp, top = 32.dp, bottom = 12.dp).semantics { heading() }, 1)
 
 /* ── Icons: Lucide (lucide.dev), ISC License ── */
 class Glyph(val line: String, val solid: String = "")
@@ -239,10 +240,10 @@ fun Card(modifier: Modifier = Modifier, padding: Dp = 20.dp, content: @Composabl
 
 @Composable
 fun Line(title: String, sub: String = "", modifier: Modifier = Modifier, subColor: Color = V.c.text2, end: @Composable () -> Unit = {}) =
-    Row(modifier.fillMaxWidth().defaultMinSize(minHeight = 68.dp).padding(vertical = 14.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).padding(end = 14.dp)) {
-            Bold(title, 19)
-            if (sub.isNotEmpty()) T(sub, 16, subColor, modifier = Modifier.padding(top = 3.dp))
+    Row(modifier.fillMaxWidth().defaultMinSize(minHeight = 64.dp).padding(vertical = 12.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end = 16.dp)) {
+            Bold(title, 18)
+            if (sub.isNotEmpty()) T(sub, 16, subColor, modifier = Modifier.padding(top = 4.dp))
         }
         end()
     }
@@ -258,15 +259,21 @@ fun WideLine(title: String, sub: String, end: @Composable () -> Unit) = BoxWithC
 fun SwitchLine(title: String, sub: String = "", on: Boolean, onChange: (Boolean) -> Unit) {
     val haptics = V.haptics
     val c = V.c
-    val t by animateFloatAsState(if (on) 1f else 0f, soft(260))
-    val track by animateColorAsState(if (on) c.accent else c.raised, soft(260))
-    val thumb by animateColorAsState(if (on) c.onAccent else c.text2, soft(260))
-    Line(title, sub, Modifier.toggleable(on, remember { MutableInteractionSource() }, null, role = Role.Switch) { haptics.toggle(it); onChange(it) }) {
-        Canvas(Modifier.size(56.dp, 34.dp)) {
+    val t by animateFloatAsState(if (on) 1f else 0f, soft(150))
+    val source = remember { MutableInteractionSource() }
+    val down by pressed(source)
+    val focus by source.collectIsFocusedAsState()
+    val touch = Modifier.toggleable(on, source, null, role = Role.Switch) { haptics.toggle(it); onChange(it) }
+        .pressFill({ down }, c.raised, V.inner, 12.dp, focused = { focus })
+    Line(title, sub, touch) {
+        Canvas(Modifier.size(52.dp, 32.dp)) {
+            val edge = 1.5.dp.toPx()
             val r = size.height / 2
-            drawRoundRect(track, cornerRadius = CornerRadius(r))
-            if (t < 1f) drawRoundRect(c.line, cornerRadius = CornerRadius(r), style = Stroke(1.dp.toPx()), alpha = 1f - t)
-            drawCircle(thumb, r - 4.5.dp.toPx(), Offset(r + (size.width - 2 * r) * t, r))
+            if (t > 0f) drawRoundRect(c.text, cornerRadius = CornerRadius(r), alpha = t)
+            drawRoundRect(lerp(c.text3, c.text, t), Offset(edge / 2, edge / 2), Size(size.width - edge, size.height - edge), CornerRadius(r - edge / 2), Stroke(edge))
+            // 16 off, 20 on, 24 under a finger
+            val rest = (8f + 2f * t).dp.toPx()
+            drawCircle(lerp(c.text3, c.bg, t), rest + (12.dp.toPx() - rest) * down, Offset((14f + 21f * t).dp.toPx(), r))
         }
     }
 }
