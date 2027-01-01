@@ -69,22 +69,26 @@ Text drawn from dial geometry (dials, HUD) is outside this table.
 
 ## Motion
 
-One easing, `EASE` from `Parts.kt` (.22, 1, .36, 1). Four durations:
+Changed on 2027-01-01: the owner asked for more life in the movement. Things that move run on springs, so they keep their speed when interrupted and settle instead of stopping dead. Colours and fades keep one easing, `EASE`, in 100 or 150 ms.
 
-| Name | ms | Used for |
+| Spring | Damping, stiffness | Used for |
 | --- | --- | --- |
-| press | 100 | pressed state going in |
-| choice | 150 | press release, mark sliding, switch, content fades, cancelled back |
-| settle | 250 | scale snapping, sheet release, page closing, tab change |
-| page | 300 | page or sheet opening |
+| press | .6, 1500 | a control giving way and coming back, with a slight bounce on release |
+| choice | .72, 500 | the mark sliding, the switch thumb |
+| settle | .85, 400 | scale snapping, sheet release, cancelled back |
+| page | 1, 380 | tabs, pages and sheets: no bounce, text must not wobble |
 
-- **Tabs:** Drive to a tab: the tab page fades in and rises 12 dp in 250. Between Trips and Settings: the opaque `bg` stays, old content fades out in 100, new fades in in 150. The dial never shows through. Each tab keeps its scroll position.
-- **Pages** (trip, Customize): slide in from the right in 300, out in 250.
-- **Back gesture, page:** x = progress x half the width, to the right for a swipe from either edge. Behind it, a black scrim at 32% x (1 - progress). Release continues to fully closed in 250. Cancel returns in 150.
+- A bounce goes at most 5% past its goal and never changes what can be read or the value under the hand.
+- **Nav fill:** its two edges run on their own springs, the leading one .75, 600 and the trailing one .85, 300, so the fill stretches toward the new tab and catches up.
+- **Tabs:** they lie side by side as in the nav: Drive, Trips, Settings. The new page slides in from its own side by the full width, the old one leaves by a quarter of the width and fades. Each page carries its own `bg`, so the dial never shows through. In landscape they move up and down, as the rail does. Each tab keeps its scroll position.
+- **Pages** (trip, Customize): slide in from the right over the page below, which moves a quarter of the width to the left, and back the same way.
+- **Slide to start:** a tap on it moves the handle a little and lets it spring back, to show what to do.
+- Until the spring task (T23) is done, the four lengths 100, 150, 250 and 300 ms of the first version of this file apply.
+- **Back gesture, page:** x = progress x half the width, to the right for a swipe from either edge. Behind it, a black scrim at 32% x (1 - progress). Release continues to fully closed on the page spring. Cancel returns on the settle spring.
 - **Back gesture, sheet:** it moves down by progress x half its height, and the scrim fades with it.
-- **Sheets:** a drag anywhere moves the sheet when its content is at the top. Otherwise the content scrolls first. Release closes if dragged more than a third of its height or flicked faster than 800 dp/s. If not, it returns in 250. The scrim follows the position.
+- **Sheets:** a drag anywhere moves the sheet when its content is at the top. Otherwise the content scrolls first. Release closes if dragged more than a third of its height or flicked faster than 800 dp/s. If not, it returns on the settle spring. The scrim follows the position.
 - **Interruption:** a finger, back or another tab takes over from the current position. A touch during the opening animation finishes it and starts nothing.
-- **Reduce motion** (`V.calm`): all durations are 0. Finger-following drags and gestures still work.
+- **Reduce motion** (`V.calm`): all durations are 0 and springs jump to their goal. Finger-following drags and gestures still work.
 
 ## Controls
 
@@ -387,7 +391,7 @@ On the 108 x 108 adaptive canvas (the 100-unit drawing scaled by 0.70 about the 
 ## Do not build
 
 - Cards, or boxes around a control that already has a shape.
-- A fling or momentum wheel, picker drums, rolling digits, spring bounce, ripples.
+- A fling or momentum wheel, picker drums, rolling digits, ripples, bounce beyond the springs in Motion.
 - Route drawing itself, trip row growing into its page, skeleton shimmer, spinners.
 - Glass, blur, new gradients, new glow, coloured switches, filled accent segments.
 - Toasts or success ticks for settings.

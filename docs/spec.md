@@ -133,7 +133,8 @@ A5, A6 and L1 to L3 apply to every slice. A published slice also updates the REA
 - Given any page or sheet in motion, When reversed (another tab, back, drag), Then it continues from where it is, without a jump.
 - Given a quick double tap on a trip row, When the page opens, Then only one opens and one back closes it.
 - Given the opening animation, When the screen is touched where Start will be, Then the animation finishes at once and no trip starts from an invisible control.
-- Given any navigation, When it begins, Then movement starts within 100 ms and settles within 350 ms (5.1 takes up to 420 ms).
+- Given a tab or page that is changing, When it moves, Then it moves to or from the side where it lies, and things that move run on springs that keep their speed when interrupted (asked for by the owner on 2027-01-01).
+- Given any navigation, When it begins, Then movement starts within 100 ms and has visibly arrived within 400 ms (5.1 takes up to 420 ms).
 
 **M4. The trip page holds still while loading.** Reason: route and graph appear late and push the page. Proof: [E], [Ph].
 - Given a long trip, When its page opens, Then nothing already on screen moves when the route and graph arrive.
@@ -177,7 +178,7 @@ A5, A6 and L1 to L3 apply to every slice. A published slice also updates the REA
 - Given a custom accent, When selected, Then hue and strength still adjust live.
 
 **M12. One system for space, type and motion.** Reason: an audit with the unslop checklist found 109 distances off a 4 dp grid, 18 text sizes, four icon sizes and nine motion lengths in the six screen files. Proof: [E] a check over the source, [P].
-- Given the changed screens, When measured, Then distances sit on a 4 dp grid (2 dp inside small controls), text uses at most eight sizes, and motion at most four lengths.
+- Given the changed screens, When measured, Then distances sit on a 4 dp grid (2 dp inside small controls), text uses at most eight sizes, and motion at most four springs plus two lengths for colours and fades.
 - Given a number that changes under the finger, When it changes, Then its digits keep one width and nothing beside it moves.
 - Given Customize, When several dials are shown, Then only the chosen one carries the accent.
 - Given labels and helper lines, When read, Then single phrases have no full stop.

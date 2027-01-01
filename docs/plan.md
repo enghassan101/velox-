@@ -14,10 +14,10 @@ Rejected: adding Material 3 or a navigation library for switches, sheets and bac
 
 The full scope does not fit 15 small tasks, so it is cut here:
 
-- **Release 1 (5.2.0), T1 to T17:** covered screens (M1), touch feedback and haptics, Settings, Customize, trip page and graph, logo. These are the owner's priorities.
-- **Release 2 (5.3.0), T18 to T22:** tabs and page motion, back gesture, sheets.
+- **Release 1 (5.2.0):** everything in this plan except T22. On 2027-01-01 the owner asked for more and better movement, so the motion tasks moved into it and T23 was added.
+- **T22 (5.3.0)** is dropped: there is nothing left for it.
 
-**Order of work in release 1: T1 to T8, then T16 and T17, then T9 to T15.** The numbers stay as they are; Customize was moved forward so that Settings never ships next to the old boxed page.
+**Order of work: T1 to T8, T16, T17, T23, T18 to T21, T9 to T15.** The numbers stay as they are.
 
 This changes the spec's slice order: navigation and motion (slice 5) move after the trip page and logo. If the owner wants the back gesture and sheets in release 1, T20 and T21 depend only on T2 and can move before T13.
 
@@ -42,7 +42,7 @@ Settled by the main session on 2027-01-01: 1 by a wording rule now in the spec, 
 - Every build and test runs on GitHub Actions. Nothing builds locally.
 - The builder edits files only. No commit, push or workflow run. Nothing goes to `main` without the owner's yes, because a push there publishes.
 - The repo is public: no personal data, local paths or device names in files.
-- One easing, `EASE`. Durations 100 (press), 150 (choice), 250 (settle), 300 (page); all 0 when `V.calm`. Finger-following drags still work.
+- Motion as in "Motion" of `design.md`: until T23 one easing, `EASE`, with 100 (press), 150 (choice), 250 (settle), 300 (page); from T23 the four named springs. All instant when `V.calm`. Finger-following drags still work.
 - Changed screens: distances on a 4 dp grid (2 dp inside small controls). Text sizes only 14, 16, 18, 22, 26, 32, 40, 64 sp.
 - Text is never in the accent. No new colours (`Palette` only). No cards on Settings, Customize or trip page. Hairline is `Rule()`.
 - Page margin 24: `Ui.kt` pads pages by 20 and rows add 4. Keep that.
@@ -82,11 +82,10 @@ gh workflow run "Build Velox" --repo enghassan101/velox- --ref velox-5 -f releas
 | B | T2, T3, T4 | green |
 | C | T5 to T8 | green, then **test build 1** (Settings) |
 | G | T16, T17 | green, then the owner approves Customize |
-| D | T9 to T12 | green, then **test build 2** (Customize and trip graph) |
+| H | T23, T18 to T21 | green, then **test build 2** (Customize and motion) |
+| D | T9 to T12 | green |
 | E | T13, T14 | green, then **test build 3** (all of release 1) |
 | F | T15 | green, then publish only on the owner's yes |
-| H | T18 to T21 | green, then **test build 4** |
-| I | T22 | green, then publish only on the owner's yes |
 
 The builder cannot compile, so a compile error shows at the next run. The main session may add a run after any task.
 
@@ -324,7 +323,7 @@ Test first, in `tests/android.py` `suite_looks`: assert "Longest stop" shows on 
 Do not touch: `breakdown`, the route's look from T11.
 Verify:
 - Builder: `python -m py_compile tests/android.py`; `python tests/android.py rules` exits 0.
-- Main session (run D): all green; `graph-held` shows the dot on the route. **Test build 2.** Owner [Ph]: ticks while dragging, none while still, none with Haptics off; a tap on a stop marks both; real trips (also an imported one) read truthfully; TalkBack steps through stops.
+- Main session (run D): all green; `graph-held` shows the dot on the route. Owner, on test build 3, [Ph]: ticks while dragging, none while still, none with Haptics off; a tap on a stop marks both; real trips (also an imported one) read truthfully; TalkBack steps through stops.
 
 ### [ ] T13: The needle logo in the app and on the launcher
 Covers: A8
@@ -353,7 +352,7 @@ Verify:
 
 ### [ ] T15: Version 5.2.0 and release texts
 Covers: A6, L1
-Depends on: T14, T17, owner's yes on test build 3
+Depends on: T14, T21, owner's yes on test build 3
 Files: `android/app/build.gradle.kts`, `README.md` (modify), `fastlane/metadata/android/en-US/changelogs/50200.txt` (create), pictures in `fastlane/metadata/android/en-US/images/phoneScreenshots/` and `screenshots/app-*.png` (replace from run E artifacts)
 Change: `versionCode = 50200`, `versionName = "5.2.0"`. README and any text under `fastlane/metadata` that says "route coloured by speed", "Settings > Driving", "Settings > Text and display", or uses old Settings names: describe the new trip page, Settings and Customize, without its search field. No claim to be the only app with such a graph. No mention of Orion.
 Test first: `grep -rni "coloured by speed" README.md fastlane` finds lines before.
@@ -390,13 +389,29 @@ Verify:
 
 ---
 
-# Release 2
+# Motion (release 1, done after T17 and before T9)
+
+### [ ] T23: Springs in place of fixed lengths
+Covers: M3, M12, A1, L2
+Depends on: T17
+Files: `SRC/Parts.kt`, `SRC/Controls.kt`, `SRC/Ui.kt`, `SRC/Drive.kt`, `tests/android.py` (modify)
+Change, as "Motion" in `design.md`:
+- In `Parts.kt` the four springs as named functions beside `soft()`, each a `snap()` when `V.calm`: `pressSpring`, `choiceSpring`, `settleSpring`, `pageSpring`, generic so that they serve Float, Dp and IntOffset with a fitting visibility threshold.
+- `pressed()`: goes down and comes back on the press spring, a quick tap still shows for 100 ms, and values may pass 0 and 1 slightly: every reader of it must accept that (no negative size, alpha or radius).
+- Mark in `ChooseRow` and switch thumb on the choice spring, `FlatScale` snap on the settle spring. The value reported never depends on the overshoot.
+- Nav fill: two edges with their own springs. The name and icons stay readable while it stretches, also in the landscape rail.
+- Slide to start: a tap moves the handle by 24 dp and lets it spring back, with one `haptics.tap()`. It never starts a trip.
+Test first: in `suite_rules`, literals in `spring(` outside `Parts.kt` are an offence, except the nav's two edges.
+Do not touch: dial needle movement, the opening animation, the ring opening into the dial, `StopButton`.
+Verify:
+- Builder: `python tests/android.py rules` exits 0.
+- Main session (run H): all green. Owner [Ph]: controls give way and settle, nothing wobbles while being read; the frame figures stay within A5.
 
 ### [ ] T18: Tabs change cleanly and keep their place
-Covers: M2
-Depends on: T15
+Covers: M2, M3
+Depends on: T23
 Files: `SRC/Ui.kt`, `SRC/Trips.kt`, `tests/android.py` (modify)
-Change: create the Settings `ScrollState` and the trip list `LazyListState` in `VeloxApp` above the early returns, and pass the list state to `Trips`. Drive to a tab: fade and 12 dp rise in 250. Between Trips and Settings: one `bg` layer stays, old content fades out in 100, new fades in in 150.
+Change: create the Settings `ScrollState` and the trip list `LazyListState` in `VeloxApp` above the early returns, and pass the list state to `Trips`. Tabs slide by their place in the nav on the page spring, as "Tabs" under "Motion" in `design.md` says: full width in, a quarter out with a fade, each page on its own `bg`, up and down in landscape. Drive stays composed, and its dial keeps running only while it can be seen.
 Test first, in `suite_looks`: swipe Settings up once, note the top of "Reduce motion" (swipe once more if it is not visible), `back()`, `tap("Settings", True)`, assert the same top within 4 px (fails before).
 Do not touch: nav drawing, side pages.
 Verify:
@@ -407,7 +422,7 @@ Verify:
 Covers: M3
 Depends on: T18
 Files: `SRC/Ui.kt`, `SRC/Drive.kt`, `tests/android.py` (modify)
-Change: pages in 300, out 250; tab, page and sheet transitions continue from the current position when reversed; a second tap while a trip page opens opens nothing more. A touch while `motion.intro < 1` sets it to 1 and is consumed, so no invisible Start reacts. Nav bar and other `Ui.kt` durations move to the four lengths; the dial timings in `Drive.kt` stay.
+Change: pages and sheets on the page spring, the page below moving a quarter of the width along; tab, page and sheet transitions continue from the current position when reversed; a second tap while a trip page opens opens nothing more. A touch while `motion.intro < 1` sets it to 1 and is consumed, so no invisible Start reacts. Remaining `Ui.kt` durations become springs, or 100 and 150 for fades; the dial timings in `Drive.kt` stay.
 Test first, in `suite_drive`: force-stop, launch, press where "Start" lies at once and assert not recording. On a trip row send `input tap x y; input tap x y` in one `adb shell`, then one `back()` must show the trip list. These may already pass before the change, depending on timing; say in the report whether they could be made to fail.
 Do not touch: `StopButton`, dial movement.
 Verify:
@@ -418,7 +433,7 @@ Verify:
 Covers: A3
 Depends on: T2
 Files: `SRC/Ui.kt` (modify)
-Change: add `PredictiveBackHandler(enabled = !ui.hud && (ui.trip != null || ui.customize || ui.sheet.isNotEmpty()))` after the existing `BackHandler`. Page: offset right by progress x half its width for either edge, black scrim behind at 32% x (1 - progress). Sheet: down by progress x half its height, scrim fading with it. Completed: finish closing in 250, then `ui.back()`. Cancelled (`CancellationException`): return in 150, page stays. Without progress events the page closes as in 5.1.
+Change: add `PredictiveBackHandler(enabled = !ui.hud && (ui.trip != null || ui.customize || ui.sheet.isNotEmpty()))` after the existing `BackHandler`. Page: offset right by progress x half its width for either edge, black scrim behind at 32% x (1 - progress). Sheet: down by progress x half its height, scrim fading with it. Completed: finish closing on the page spring, then `ui.back()`. Cancelled (`CancellationException`): return on the settle spring, page stays. Without progress events the page closes as in 5.1.
 Test first: gesture progress cannot be driven on the emulator; the existing `back()` checks are the guard.
 Do not touch: back on Drive (`activity.leave()`, B13), HUD.
 Verify:
@@ -429,14 +444,14 @@ Verify:
 Covers: A4, A1
 Depends on: T20
 Files: `SRC/Ui.kt`, `tests/android.py` (modify)
-Change: in `Sheet`, a `NestedScrollConnection` so a downward drag anywhere moves the sheet once its content is at the top, otherwise the content scrolls first; release closes beyond a third of the height or faster than 800 dp/s, else returns in 250 from where it is; the scrim follows; a new finger takes over. Handle pressed: `track` to `text3`.
+Change: in `Sheet`, a `NestedScrollConnection` so a downward drag anywhere moves the sheet once its content is at the top, otherwise the content scrolls first; release closes beyond a third of the height or faster than 800 dp/s, else returns on the settle spring from where it is; the scrim follows; a new finger takes over. Handle pressed: `track` to `text3`.
 Test first, in `suite_drive` on the GPS sheet, before its existing `back()`: a 500 ms downward swipe of 60 px from the middle leaves "Update rate" shown; a 200 ms swipe of 400 px from the middle removes it (fails before: only the handle drags). Then reopen with `tap("GPS ±")` so the existing `back()` still closes a sheet and does not leave the app.
 Do not touch: sheet contents.
 Verify:
 - Builder: `python -m py_compile tests/android.py`.
-- Main session (run H): green. **Test build 4.** Owner [Ph]: sheet feel, the P0 actions repeated, every control answers a touch.
+- Main session (run H): green. **Test build 2.** Owner [Ph]: sheet feel, the P0 actions repeated, every control answers a touch.
 
-### [ ] T22: Version 5.3.0 and release texts
+### [-] T22 (dropped): Version 5.3.0 and release texts
 Covers: A6, L1
 Depends on: T19, T21, owner's yes on test build 4
 Files: `android/app/build.gradle.kts`, `README.md` (modify), `fastlane/metadata/android/en-US/changelogs/50300.txt` (create), screenshots replaced from run H
@@ -456,13 +471,13 @@ Verify:
 | A3 | T20 |
 | A4 | T21 |
 | A5 | P0, test builds |
-| A6 | test builds, T15, T22 |
+| A6 | test builds, T15 |
 | A7 | T9, T10, T11, T12 |
 | A8 | T13, T14 |
 | A9 | left out on purpose |
 | M1 | T1, T2 |
 | M2 | T18 |
-| M3 | T19 |
+| M3 | T19, T23 |
 | M4 | T10, T11 |
 | M5 | T12 |
 | M6 | T5, T7, T8, T16, T17 |
