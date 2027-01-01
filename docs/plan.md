@@ -391,7 +391,7 @@ Verify:
 
 # Motion (release 1, done after T17 and before T9)
 
-### [ ] T23: Springs in place of fixed lengths
+### [x] T23: Springs in place of fixed lengths
 Covers: M3, M12, A1, L2
 Depends on: T17
 Files: `SRC/Parts.kt`, `SRC/Controls.kt`, `SRC/Ui.kt`, `SRC/Drive.kt`, `tests/android.py` (modify)

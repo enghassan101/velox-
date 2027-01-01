@@ -2,7 +2,10 @@ package com.hassanahmad.velox
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -83,6 +86,13 @@ import kotlinx.coroutines.launch
 val EASE = CubicBezierEasing(.22f, 1f, .36f, 1f)
 @Composable fun <T> soft(ms: Int = 300) = tween<T>(if (V.calm) 0 else ms, easing = EASE)
 
+/* ── Movement: four springs. They keep their speed when turned around, and jump with Reduce motion ── */
+@Composable private fun <T> springy(damping: Float, stiffness: Float, threshold: T?): FiniteAnimationSpec<T> = if (V.calm) snap() else spring(damping, stiffness, threshold)
+@Composable fun <T> pressSpring(threshold: T? = null) = springy(.6f, 1500f, threshold)
+@Composable fun <T> choiceSpring(threshold: T? = null) = springy(.72f, 500f, threshold)
+@Composable fun <T> settleSpring(threshold: T? = null) = springy(.85f, 400f, threshold)
+@Composable fun <T> pageSpring(threshold: T? = null) = springy(1f, 380f, threshold)
+
 /* ── Text ── */
 @Composable
 fun T(text: String, size: Int = 17, color: Color = V.c.text, weight: FontWeight = FontWeight.Medium, modifier: Modifier = Modifier,
@@ -150,31 +160,38 @@ fun Mark(size: Dp, modifier: Modifier = Modifier) {
 }
 
 /* ── Touch ── */
-/** How far a control is pressed, 0 to 1. A quick tap still shows, a scroll that takes the finger ends it at once. */
+/**
+ * How far a control is pressed: 0 to 1, and a little past either end while it springs. A quick tap still shows,
+ * a scroll that takes the finger ends it at once.
+ */
 @Composable
 fun pressed(source: InteractionSource): State<Float> {
     val amount = remember(source) { Animatable(0f) }
-    val rise by rememberUpdatedState(soft<Float>(100))
-    val fall by rememberUpdatedState(soft<Float>(150))
+    val give by rememberUpdatedState(pressSpring<Float>())
     // Not keyed on Reduce motion: a control that switches it must still come back up
     LaunchedEffect(source) {
         val fingers = mutableListOf<PressInteraction.Press>()
-        var job: Job? = null
+        var least: Job? = null // the time a tap shows at least
+        var after: Job? = null // on the way back
         source.interactions.collect {
             when (it) {
                 is PressInteraction.Press -> {
                     fingers.add(it)
-                    job?.cancel()
-                    job = launch { amount.animateTo(1f, rise); delay(100) }
+                    val speed = amount.velocity // read before the way back is cancelled, which stops it
+                    after?.cancel()
+                    least?.cancel()
+                    least = launch { delay(100) }
+                    launch { amount.animateTo(1f, give, speed) }
                 }
                 is PressInteraction.Release -> {
                     fingers.remove(it.press)
-                    val shown = job
-                    if (fingers.isEmpty()) job = launch { shown?.join(); amount.animateTo(0f, fall) }
+                    val shown = least
+                    // Takes over from the way down at the speed it has
+                    if (fingers.isEmpty()) { after?.cancel(); after = launch { shown?.join(); amount.animateTo(0f, give) } }
                 }
                 is PressInteraction.Cancel -> {
                     fingers.remove(it.press)
-                    if (fingers.isEmpty()) { job?.cancel(); job = launch { amount.snapTo(0f) } }
+                    if (fingers.isEmpty()) { after?.cancel(); after = launch { amount.snapTo(0f) } }
                 }
             }
         }
@@ -190,7 +207,7 @@ fun Modifier.pressFill(amount: () -> Float, color: Color, shape: Shape, bleed: D
         val out = bleed.toPx()
         val wide = Size(size.width + 2 * out, size.height)
         val a = amount()
-        if (a > 0f) translate(-out) { drawOutline(shape.createOutline(wide, layoutDirection, this), color, a) }
+        if (a > 0f) translate(-out) { drawOutline(shape.createOutline(wide, layoutDirection, this), color, a.coerceAtMost(1f)) }
         if (focused()) {
             val gap = 3.dp.toPx() // the middle of a 2 dp line that starts 2 dp outside
             translate(-out - gap, -gap) { drawOutline(ring.createOutline(Size(wide.width + 2 * gap, wide.height + 2 * gap), layoutDirection, this), ink, style = Stroke(2.dp.toPx())) }
@@ -202,7 +219,7 @@ fun Modifier.pressFill(amount: () -> Float, color: Color, shape: Shape, bleed: D
 fun Modifier.press(label: String? = null, enabled: Boolean = true, shrink: Float = .97f, onClick: () -> Unit): Modifier {
     val source = remember { MutableInteractionSource() }
     val down by pressed(source)
-    return graphicsLayer { val by = 1f - (1f - shrink) * down; scaleX = by; scaleY = by; alpha = 1f - (1f - by) * 6f }
+    return graphicsLayer { val by = 1f - (1f - shrink) * down; scaleX = by; scaleY = by; alpha = (1f - (1f - by) * 6f).coerceAtMost(1f) }
         .clickable(source, null, enabled, label, Role.Button, onClick)
 }
 @Composable
@@ -242,7 +259,7 @@ fun Line(title: String, sub: String = "", modifier: Modifier = Modifier, subColo
 fun SwitchLine(title: String, sub: String = "", on: Boolean, onChange: (Boolean) -> Unit) {
     val haptics = V.haptics
     val c = V.c
-    val t by animateFloatAsState(if (on) 1f else 0f, soft(150))
+    val t by animateFloatAsState(if (on) 1f else 0f, choiceSpring())
     val source = remember { MutableInteractionSource() }
     val down by pressed(source)
     val focus by source.collectIsFocusedAsState()
@@ -252,11 +269,12 @@ fun SwitchLine(title: String, sub: String = "", on: Boolean, onChange: (Boolean)
         Canvas(Modifier.size(52.dp, 32.dp)) {
             val edge = 1.5.dp.toPx()
             val r = size.height / 2
-            if (t > 0f) drawRoundRect(c.text, cornerRadius = CornerRadius(r), alpha = t)
-            drawRoundRect(lerp(c.text3, c.text, t), Offset(edge / 2, edge / 2), Size(size.width - edge, size.height - edge), CornerRadius(r - edge / 2), Stroke(edge))
+            val ink = t.coerceIn(0f, 1f) // the thumb springs a little past its end, the colours don't
+            if (ink > 0f) drawRoundRect(c.text, cornerRadius = CornerRadius(r), alpha = ink)
+            drawRoundRect(lerp(c.text3, c.text, ink), Offset(edge / 2, edge / 2), Size(size.width - edge, size.height - edge), CornerRadius(r - edge / 2), Stroke(edge))
             // 16 off, 20 on, 24 under a finger
             val rest = (8f + 2f * t).dp.toPx()
-            drawCircle(lerp(c.text3, c.bg, t), rest + (12.dp.toPx() - rest) * down, Offset((14f + 21f * t).dp.toPx(), r))
+            drawCircle(lerp(c.text3, c.bg, ink), rest + (12.dp.toPx() - rest) * down, Offset((14f + 21f * t).dp.toPx(), r))
         }
     }
 }

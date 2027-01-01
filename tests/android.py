@@ -525,7 +525,7 @@ def suite_upgrade():
 
 
 def suite_rules():
-    """Text sizes, durations and distances stay on the design's scale. Reads the sources, needs no device."""
+    """Text sizes, durations, distances and springs stay as designed. Reads the sources, needs no device."""
     number = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?|\.\d+)")
     ignored = r'''"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])+'|//[^\n]*|/\*[\s\S]*?\*/'''
     sizes = lambda n: n in (14, 16, 18, 22, 26, 32, 40, 64)
@@ -570,6 +570,21 @@ def suite_rules():
                 at = 0 if call == "numberStyle" else 1
                 for arg in named or args[at:at + 1]:
                     check(*arg, sizes, f"{call} size")
+    # Springs are named in Parts.kt. Only the two edges of the nav's fill set their own
+    edges = {("Ui.kt", ".75f, 600f"), ("Ui.kt", ".85f, 300f")}
+    for name in sorted(os.listdir(SOURCES)):
+        if name == "Parts.kt" or not name.endswith(".kt"):
+            continue
+        with open(SOURCES + name, encoding="utf-8") as file:
+            code = re.sub(ignored, lambda m: re.sub(r"[^\n]", " ", m[0]), file.read())
+        for m in re.finditer(r"(?<!\w)spring(?:<[\w<>, ]*>)?\(", code):
+            end, depth = m.end(), 1
+            while depth and end < len(code):
+                depth += (code[end] == "(") - (code[end] == ")")
+                end += 1
+            args = code[m.end():end - 1]
+            if number.search(args) and (name, args) not in edges:
+                wrong.append(f"{SOURCES}{name}:{code.count(chr(10), 0, m.start()) + 1}: spring({args}) outside Parts.kt")
     if wrong:
         print("\n".join(wrong))
     assert not wrong, f"{len(wrong)} values off the design's scale"
@@ -721,6 +736,9 @@ def suite_looks():
     time.sleep(1)
     shot("lime-ink-idle")
     left, top, right, bottom = wait_for("Slide to start")
+    press((left + right) // 2, (top + bottom) // 2)
+    time.sleep(1)
+    assert not recording(), "A tap on Slide to start started a trip"
     swipe(45, (top + bottom) // 2, 400, (top + bottom) // 2, 500)
     wait_for("Hold to stop")
     for _ in range(3):

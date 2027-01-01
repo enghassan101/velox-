@@ -1,7 +1,7 @@
 package com.hassanahmad.velox
 
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -70,8 +70,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.pow
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** The smallest hit area, 48 dp of the phone however small everything is scaled. */
@@ -89,9 +91,7 @@ fun ChooseRow(title: String, options: List<Pair<String, String>>, value: String,
     val least = hitSize
     val chosen = options.indexOfFirst { it.first == value }
     // The mark's place counted in options, so it moves only with the choice, never with the layout
-    val at = remember(options.size) { Animatable(chosen.coerceAtLeast(0).toFloat()) }
-    val slide = soft<Float>(150)
-    LaunchedEffect(at, chosen) { if (chosen >= 0) at.animateTo(chosen.toFloat(), slide) }
+    val at = animateFloatAsState(chosen.coerceAtLeast(0).toFloat(), choiceSpring())
     var marks by remember { mutableStateOf(emptyList<Rect>()) }
 
     Layout(
@@ -122,8 +122,8 @@ fun ChooseRow(title: String, options: List<Pair<String, String>>, value: String,
         modifier = modifier.fillMaxWidth().selectableGroup().semantics { contentDescription = title }.drawWithContent {
             drawContent()
             if (chosen >= 0 && marks.size == options.size) {
-                val p = at.value.coerceIn(0f, marks.lastIndex.toFloat())
-                val i = p.toInt()
+                val p = at.value // a little past the end options as it springs
+                val i = p.toInt().coerceIn(0, max(marks.lastIndex - 1, 0))
                 val mark = lerp(marks[i], marks[minOf(i + 1, marks.lastIndex)], p - i)
                 drawRect(c.accent, mark.topLeft, mark.size)
             }
@@ -227,7 +227,8 @@ fun TextAction(text: String, modifier: Modifier = Modifier, onClick: () -> Unit)
 
 /**
  * A number set on a dial's scale laid flat, sliding under a fixed hand. [tickEvery] and [majorEvery] are in
- * units of the value. onChange follows the finger step by step, onDone comes once when the scale has settled.
+ * units of the value. onChange follows the finger step by step, onDone comes once for each choice, at the latest
+ * when the scale has settled and never more than 400 ms after the finger lets go.
  */
 @Composable
 fun FlatScale(label: String, value: Int, min: Int, max: Int, step: Int, perStep: Dp, tickEvery: Float, majorEvery: Int, tickLabel: (Int) -> String?, state: String,
@@ -243,7 +244,7 @@ fun FlatScale(label: String, value: Int, min: Int, max: Int, step: Int, perStep:
     var snap by remember { mutableStateOf<Job?>(null) }
     var aim by remember { mutableStateOf<Int?>(null) } // where a tap is taking the scale
     val scope = rememberCoroutineScope()
-    val glide by rememberUpdatedState(soft<Float>(250))
+    val glide by rememberUpdatedState(settleSpring<Float>())
     val change by rememberUpdatedState(onChange)
     val done by rememberUpdatedState(onDone)
     val current by rememberUpdatedState(value)
@@ -262,14 +263,18 @@ fun FlatScale(label: String, value: Int, min: Int, max: Int, step: Int, perStep:
         val n = scaleValue(next, min, max, step)
         if (heard(n)) if (n == min || n == max) haptics.tap() else haptics.detent(.35f)
     }
+    fun tell(n: Int) { if (owed) { owed = false; done(n) } }
     fun settle(n: Int, tapped: Boolean = false) {
         aim = if (tapped) n else null
         owed = true
         heard(n)
         snap = scope.launch {
-            animate(at, n.toFloat(), animationSpec = glide) { v, _ -> at = v }
-            owed = false
-            done(n)
+            // The spring's tail can be long, and the choice is certain well before its end
+            val late = launch { delay(350); tell(n) }
+            // It may bounce, but not past an end
+            animate(at, n.toFloat(), animationSpec = glide) { v, _ -> at = v.coerceIn(min.toFloat(), max.toFloat()) }
+            late.cancel()
+            tell(n)
         }
     }
     /** For keys and screen readers: there at once. */
@@ -323,7 +328,7 @@ fun FlatScale(label: String, value: Int, min: Int, max: Int, step: Int, perStep:
             val unit = perStep.toPx() / step
             awaitEachGesture {
                 val down = awaitFirstDown()
-                val moving = snap?.isActive == true
+                val moving = owed && snap?.isActive == true // once told, a tap counts from where it stands
                 val from = if (moving) aim else null // a further tap counts on from here
                 val caught = moving && from == null // a let-go drag, which a finger only stops
                 snap?.cancel()

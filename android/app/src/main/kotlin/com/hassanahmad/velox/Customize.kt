@@ -1,6 +1,5 @@
 package com.hassanahmad.velox
 
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -26,7 +25,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -176,17 +174,15 @@ private fun StillDial(style: String, colors: Palette, width: Dp, modifier: Modif
 @Composable
 private fun Marked(count: Int, chosen: Int, columns: Int, modifier: Modifier = Modifier, edge: Dp? = null, reach: Dp = 400.dp, item: @Composable (Int) -> Unit) {
     val accent = V.c.accent
-    val at = remember(count) { Animatable(chosen.toFloat()) }
-    val slide = soft<Float>(150)
-    LaunchedEffect(at, chosen) { at.animateTo(chosen.toFloat(), slide) }
+    val at = animateFloatAsState(chosen.coerceAtLeast(0).toFloat(), choiceSpring())
     var marks by remember { mutableStateOf(emptyList<Rect>()) }
     Layout(
         content = { repeat(count) { Box(propagateMinConstraints = true) { item(it) } } },
         modifier = modifier.fillMaxWidth().selectableGroup().drawWithContent {
             drawContent()
             if (marks.size == count) {
-                val p = at.value.coerceIn(0f, count - 1f)
-                val i = p.toInt()
+                val p = at.value // a little past the end choices as it springs
+                val i = p.toInt().coerceIn(0, maxOf(count - 2, 0))
                 val mark = lerp(marks[i], marks[minOf(i + 1, count - 1)], p - i)
                 drawRect(accent, mark.topLeft, mark.size)
             }
@@ -227,7 +223,7 @@ private fun Styles(width: Dp) {
         val on = prefs.dial == style
         val source = remember { MutableInteractionSource() }
         val down = pressed(source)
-        val held by remember(down) { derivedStateOf { down.value > 0f } }
+        val held by remember(down) { derivedStateOf { down.value > .05f } } // above the small bounce on the way back
         Column(Modifier.selectable(on, source, null, role = Role.RadioButton) {
             if (!on) {
                 haptics.select()

@@ -45,6 +45,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -278,7 +279,7 @@ private fun EverythingRow(scroll: ScrollState) {
     val measurer = rememberTextMeasurer()
     val digits = numberStyle(32.sp).copy(color = c.text)
     val percent = SpanStyle(color = c.text2, fontSize = 16.sp)
-    fun figure(v: Int) = buildAnnotatedString { append("$v"); withStyle(percent) { append("%") } }
+    fun figure(v: Int) = buildAnnotatedString { append("$v"); withStyle(percent) { append("\u2009%") } } // a thin space before the sign
     // The room of the widest value, so nothing beside it moves
     val room = remember(digits, percent, density) { (50..200 step 5).maxOf { measurer.measure(figure(it), digits, maxLines = 1).size.width } }
     val least = maxOf(48f, 4800f / prefs.scale).dp
@@ -290,7 +291,7 @@ private fun EverythingRow(scroll: ScrollState) {
             // Never seen: it holds the place of the action, so nothing moves when that comes or goes
             Bold(back, 16, modifier = Modifier.alpha(0f).clearAndSetSemantics {}.padding(horizontal = 12.dp), lines = 1)
             Box { if (prefs.scale != 100) TextAction(back) { haptics.select(); apply(100) } }
-            BasicText(figure(shown), style = digits, maxLines = 1)
+            BasicText(figure(shown), Modifier.clearAndSetSemantics { contentDescription = "$shown%" }, digits, maxLines = 1)
         },
         modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
     ) { (title, ghost, action, number), limits ->

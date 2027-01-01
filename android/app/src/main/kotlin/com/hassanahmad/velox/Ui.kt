@@ -2,7 +2,10 @@ package com.hassanahmad.velox
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -60,14 +63,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -93,6 +99,7 @@ import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 /** Which screens are open. Kept by the activity, so a turn of the phone changes nothing. */
@@ -241,30 +248,42 @@ private val TABS = listOf(Triple("drive", "Drive", Glyphs.gauge), Triple("trips"
 
 /**
  * A capsule that floats over the page, at the bottom or on the right when the phone lies sideways.
- * The open tab is filled and says its name; the fill slides along when you change tabs.
+ * The open tab is filled and says its name. The fill has two edges: the one that leads is the quicker, so it
+ * stretches toward a new tab and then catches up.
  */
 @Composable
 private fun Nav(tab: String, wide: Boolean, shown: Boolean, inset: Dp, room: Dp, modifier: Modifier, intro: () -> Float, usable: Boolean, pick: (String) -> Unit) {
     val c = V.c
     val away by animateFloatAsState(if (shown) 0f else 1f, soft(320))
-    val grow = TABS.map { (key) -> animateFloatAsState(if (key == tab) 1f else 0f, soft(340)) }
+    // The edges, counted in tabs. Only layout and drawing read them
+    val at = TABS.indexOfFirst { it.first == tab }
+    val way = remember { intArrayOf(at, at) } // from and to
+    if (way[1] != at) { way[0] = way[1]; way[1] = at }
+    val forward = way[1] > way[0]
+    val lead: FiniteAnimationSpec<Float> = if (V.calm) snap() else spring(.75f, 600f)
+    val trail: FiniteAnimationSpec<Float> = if (V.calm) snap() else spring(.85f, 300f)
+    val near = animateFloatAsState(at.toFloat(), if (forward) trail else lead)
+    val far = animateFloatAsState(at.toFloat(), if (forward) lead else trail)
+    fun first() = near.value
+    fun last() = max(near.value, far.value) // the fill is never shorter than one tab
+    // A tab is open by its share of the fill that lies over it. Together the shares are always one
+    fun over(i: Int) = max(0f, min(last() + 1, i + 1f) - max(first(), i.toFloat()))
+    fun open(i: Int) = over(i) / TABS.indices.fold(0f) { sum, j -> sum + over(j) }
     val capsule = Modifier.shadow(if (c.dark) 0.dp else 12.dp, CircleShape).clip(CircleShape).background(if (c.dark) c.raised else c.card).border(1.dp, c.line, CircleShape)
         // Swallows touches between the icons, so they never reach the page below
         .pointerInput(Unit) { detectTapGestures {} }.padding(5.dp)
     val sources = remember { TABS.map { MutableInteractionSource() } }
     val down = sources.map { pressed(it) }
     // A held tab shows a circle behind its icon, the open one shrinks a little
-    val icon = @Composable { i: Int, at: Modifier -> Ico(TABS[i].third, ICON, lerp(c.text2, c.onAccent, grow[i].value),
-        at.drawBehind { drawCircle(c.text, 24.dp.toPx(), alpha = .12f * down[i].value * (1 - grow[i].value)) }) }
+    val icon = @Composable { i: Int, place: Modifier -> Ico(TABS[i].third, ICON, c.text2,
+        place.drawBehind { drawCircle(c.text, 24.dp.toPx(), alpha = (.12f * down[i].value * (1 - open(i))).coerceIn(0f, 1f)) }) }
     fun Modifier.tab(i: Int) = selectable(TABS[i].first == tab, sources[i], null, usable, Role.Tab) { pick(TABS[i].first) }.semantics { contentDescription = TABS[i].second }
-        .graphicsLayer { val by = 1f - .06f * down[i].value * grow[i].value; scaleX = by; scaleY = by }
+        .graphicsLayer { val by = 1f - .06f * down[i].value * open(i); scaleX = by; scaleY = by }
 
     if (wide) {
         val step = 54.dp
         Box(modifier.fadeBy(intro).padding(end = inset + 12.dp)) {
-            Column(capsule.drawBehind {
-                drawRoundRect(c.accent, Offset(0f, grow.foldIndexed(0f) { i, y, it -> y + it.value * i * step.toPx() }), Size(size.width, step.toPx()), CornerRadius(size.width / 2))
-            }) { for (i in TABS.indices) Box(Modifier.size(50.dp, step).tab(i), Alignment.Center) { icon(i, Modifier) } }
+            Column(capsule.navFill(c.accent, c.onAccent) { Rect(0f, first() * step.toPx(), size.width, (last() + 1) * step.toPx()) }) { for (i in TABS.indices) Box(Modifier.size(50.dp, step).tab(i), Alignment.Center) { icon(i, Modifier) } }
         }
         return
     }
@@ -281,22 +300,36 @@ private fun Nav(tab: String, wide: Boolean, shown: Boolean, inset: Dp, room: Dp,
     Box(modifier.graphicsLayer { translationY = away * size.height; alpha = intro() }.fillMaxWidth()
         // The page fades out below the capsule
         .background(Brush.verticalGradient(listOf(c.bg.copy(alpha = 0f), c.bg.copy(alpha = .92f)))).padding(top = 28.dp, bottom = inset), Alignment.Center) {
-        Row(capsule.size(shut * 2 + wideOpen, BAR - 10.dp).drawBehind {
-            val x = grow.foldIndexed(0f) { i, x, it -> x + it.value * i * shut.toPx() }
-            drawRoundRect(c.accent, Offset(x, 0f), Size(wideOpen.toPx(), size.height), CornerRadius(size.height / 2))
-        }) {
+        // Where the fill and the boundaries between the tabs fall on the same places at rest
+        fun left() = shut * first()
+        fun right() = shut * last() + wideOpen
+        fun start(i: Int) = if (named) side + (word - words[i]) / 2 * open(i) else side // a short name stands in the middle
+        Row(capsule.size(shut * 2 + wideOpen, BAR - 10.dp).navFill(c.accent, c.onAccent) { Rect(left().toPx(), 0f, right().toPx(), size.height) }) {
             for (i in TABS.indices) Box(Modifier.layout { item, space ->
-                val placed = item.measure(Constraints.fixed(lerp(shut, wideOpen, grow[i].value).roundToPx(), space.maxHeight))
+                val placed = item.measure(Constraints.fixed(lerp(shut, wideOpen, open(i)).roundToPx(), space.maxHeight))
                 layout(placed.width, placed.height) { placed.place(0, 0) }
             }.clipToBounds().tab(i), Alignment.CenterStart) {
-                // A short name stands in the middle of the fill
-                val start = if (named) side + (word - words[i]) / 2 * grow[i].value else side
-                icon(i, Modifier.offset(x = start))
-                if (named) BasicText(TABS[i].second, Modifier.offset(x = start + ICON + 9.dp).wrapContentWidth(Alignment.Start, unbounded = true).fadeBy { grow[i].value }.clearAndSetSemantics {}, style, color = { c.onAccent }, maxLines = 1, softWrap = false)
+                icon(i, Modifier.offset { IntOffset(start(i).roundToPx(), 0) })
+                // A name shows only once all of it has room, in its own tab and on the fill, so it is never cut
+                if (named) BasicText(TABS[i].second, Modifier.offset { IntOffset((start(i) + ICON + 9.dp).roundToPx(), 0) }.wrapContentWidth(Alignment.Start, unbounded = true).fadeBy {
+                    val from = shut * i + (wideOpen - shut) * (0 until i).fold(0f) { sum, j -> sum + open(j) }
+                    val name = from + start(i) + ICON + 9.dp
+                    val spare = minOf(from + lerp(shut, wideOpen, open(i)), right()) - name - words[i]
+                    (minOf(spare, name - left()) / 12.dp).coerceIn(0f, 1f)
+                }.clearAndSetSemantics {}, style, color = { c.onAccent }, maxLines = 1, softWrap = false)
             }
         }
     }
 }
+/** The fill under the tabs. What stands on it takes its ink pixel by pixel, so it reads while an edge passes. */
+private fun Modifier.navFill(fill: Color, ink: Color, area: DrawScope.() -> Rect) =
+    drawBehind { val r = area(); drawRoundRect(fill, r.topLeft, r.size, CornerRadius(r.minDimension / 2)) }
+        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            val r = area()
+            drawRoundRect(ink, r.topLeft, r.size, CornerRadius(r.minDimension / 2), blendMode = BlendMode.SrcAtop)
+        }
 private val ICON = 23.dp
 private val BAR = 62.dp
 private val RAIL = 78.dp

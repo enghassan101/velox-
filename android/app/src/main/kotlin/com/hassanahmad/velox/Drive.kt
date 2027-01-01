@@ -2,6 +2,7 @@ package com.hassanahmad.velox
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animate as springTo
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -18,6 +19,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -325,26 +327,42 @@ private fun SlideStart(start: () -> Unit) {
     val density = LocalDensity.current
     val go by rememberUpdatedState(start)
     val calm = V.calm
+    val give by rememberUpdatedState(pressSpring<Float>())
+    val home by rememberUpdatedState(choiceSpring<Float>())
+    var back by remember { mutableStateOf<Job?>(null) }
+    var speed by remember { mutableFloatStateOf(0f) } // of the handle while it springs
     Box(Modifier.fillMaxWidth().height(62.dp).clip(CircleShape).background(c.card).border(1.dp, c.line, CircleShape)
         .onSizeChanged { room = (it.width - with(density) { 62.dp.toPx() }).coerceAtLeast(1f) }
         .drawBehind { drawRoundRect(c.accent, size = Size(x + 62.dp.toPx(), size.height), cornerRadius = CornerRadius(size.height / 2), alpha = .22f) }
         .semantics(mergeDescendants = true) { onClick("Start tracking") { go(); true } }
+        // A tap shows what to do: the handle gives a little and springs back. It never starts a trip
         .pointerInput(Unit) {
-            var back: Job? = null
+            detectTapGestures {
+                haptics.tap()
+                val out = 24.dp.toPx()
+                back?.cancel()
+                back = scope.launch {
+                    springTo(x, out, speed, give) { v, s -> x = v; speed = s }
+                    springTo(x, 0f, speed, home) { v, s -> x = v; speed = s }
+                }
+            }
+        }
+        .pointerInput(Unit) {
             fun release() {
+                speed = 0f
                 if (x >= room * .82f) { x = room; go() }
                 val from = x
                 back = scope.launch { if (calm) x = 0f else animate(260) { x = from * (1 - glide(it)) } }
             }
             var step = 0
-            detectHorizontalDragGestures(onDragStart = { back?.cancel(); step = 0 }, onDragEnd = ::release, onDragCancel = ::release) { change, by ->
+            detectHorizontalDragGestures(onDragStart = { back?.cancel(); speed = 0f; step = 0 }, onDragEnd = ::release, onDragCancel = ::release) { change, by ->
                 change.consume()
                 x = (x + by).coerceIn(0f, room)
                 val s = (x / room * 6).toInt()
                 if (s != step) { step = s; haptics.detent(.3f + s * .1f) }
             }
         }, Alignment.CenterStart) {
-        Box(Modifier.fillMaxWidth().graphicsLayer { alpha = 1 - x / room }, Alignment.Center) { Bold("Slide to start", 18, c.text2) }
+        Box(Modifier.fillMaxWidth().graphicsLayer { alpha = (1 - x / room).coerceIn(0f, 1f) }, Alignment.Center) { Bold("Slide to start", 18, c.text2) }
         Box(Modifier.offset { IntOffset(x.roundToInt(), 0) }.padding(5.dp).size(52.dp).clip(CircleShape).background(c.accent), Alignment.Center) { Ico(Glyphs.next, 24.dp, c.onAccent, width = 2.4f) }
     }
 }
