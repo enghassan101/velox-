@@ -9,6 +9,7 @@ import xml.etree.ElementTree as ET
 
 APK, OLD = "build/android/velox-universal.apk", "build/old/velox-universal.apk"
 package = "com.hassanahmad.velox.preview"
+DRIVE = ("Start", "Hold to stop", "HUD mode", "Velox")  # what only the drive screen shows
 
 
 def adb(*args, timeout=40):
@@ -42,8 +43,24 @@ def wait_for(label, exact=False, seconds=60):
     raise AssertionError(f"Missing {label!r} on Android. Last screen: {[v for v, _ in seen]}\n{crashes()}")
 
 
+def visible(*labels):
+    """Which of these whole labels are on screen."""
+    for attempt in range(5):
+        try:
+            return {v for value, _ in nodes() for v in value.split(" | ")} & set(labels)
+        except (ET.ParseError, subprocess.SubprocessError):
+            if attempt == 4:
+                raise
+            time.sleep(.5)
+
+
 def crashes():
     return adb("logcat", "-d", "-b", "crash", "-t", "60")
+
+
+def centre(box):
+    left, top, right, bottom = box
+    return (left + right) // 2, (top + bottom) // 2
 
 
 def press(x, y):
@@ -222,6 +239,16 @@ def suite_drive():
     print(launch())
     wait_for("Settings")
     time.sleep(3)
+    # A page over the dial takes the touch: nothing starts from the empty Trips page
+    x, y = centre(wait_for("Start", True))
+    tap("Trips", True)
+    time.sleep(1)
+    press(x, y)
+    time.sleep(2)
+    swipe(x - 30, y, x + 30, y, 300)
+    assert not recording(), "A tap on the empty Trips page started a trip"
+    assert not visible(*DRIVE), "Drive controls reachable under Trips"
+    back()
     shot("0-light")
     assert light(), "System stays dark on a light phone"
     night(True)
@@ -240,6 +267,18 @@ def suite_drive():
 
     # The trip keeps recording while another app is in front and the screen is off
     assert recording(), adb("shell", "dumpsys", "activity", "services", package)
+    # Nor does holding where Stop lies end the trip
+    x, y = centre(wait_for("Hold to stop"))
+    tap("Trips", True)
+    time.sleep(1)
+    swipe(x, y, x, y, 1500)
+    time.sleep(1)
+    assert recording(), "A hold on the Trips page stopped the trip"
+    assert not visible(*DRIVE), "Drive controls reachable under Trips"
+    tap("Settings", True)
+    time.sleep(1)
+    assert not visible(*DRIVE), "Drive controls reachable under Settings"
+    back()
     shot("2-drive")
     assert in_front()
     stuck = []
@@ -330,6 +369,7 @@ def suite_drive():
     assert not recording()
     time.sleep(1)
     shot("8-trip")
+    assert not visible(*DRIVE), "Drive controls reachable under the trip page"
     back()
     wait_for("Last trip")
 

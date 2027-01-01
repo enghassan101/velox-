@@ -100,7 +100,7 @@ The builder cannot compile, so a compile error shows at the next run. The main s
 
 # Release 1
 
-### [ ] T1: Add a failing test that a covered screen takes no touch
+### [x] T1: Add a failing test that a covered screen takes no touch
 Covers: M1, L3
 Depends on: none
 Files: `tests/android.py` (modify)
