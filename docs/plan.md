@@ -115,7 +115,7 @@ Verify:
 - Builder: `python -m py_compile tests/android.py` exits 0.
 - Main session (run A): `android-runtime (drive)` fails with that message. If it passes, stop: M1 was not reproduced, report it.
 
-### [ ] T2: Covered screens take no touch and leave the screen reader order
+### [x] T2: Covered screens take no touch and leave the screen reader order
 Covers: M1
 Depends on: T1
 Files: `SRC/Ui.kt` (modify)

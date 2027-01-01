@@ -173,16 +173,18 @@ fun VeloxApp(ui: Ui, activity: MainActivity, sky: Sky) {
         val page = PaddingValues(left + side, top, right + side + rail, foot + 16.dp)
         val detail = PaddingValues(left + side, top, right + side, bottom + 28.dp)
 
-        Box(Modifier.fillMaxSize().padding(PaddingValues(left, top, right + rail, foot))) { Drive(ui.motion, act) }
-        Tab(ui.tab == "trips") { Box(Modifier.fillMaxSize().background(c.bg).nestedScroll(hide)) { Trips(page, ui::open) } }
+        val covered = ui.trip != null || ui.customize || ui.sheet.isNotEmpty() || ui.hud
+        // Drive stays composed below every other screen: a screen reader must not reach it there
+        val hidden = covered || ui.tab != "drive"
+        Box(Modifier.fillMaxSize().padding(PaddingValues(left, top, right + rail, foot)).then(if (hidden) Modifier.clearAndSetSemantics {} else Modifier)) { Drive(ui.motion, act) }
+        Tab(ui.tab == "trips") { Box(Modifier.fillMaxSize().background(c.bg).pointerInput(Unit) { detectTapGestures {} }.nestedScroll(hide)) { Trips(page, ui::open) } }
         Tab(ui.tab == "settings") {
             val scroll = rememberScrollState()
-            Box(Modifier.fillMaxSize().background(c.bg).nestedScroll(hide)) {
+            Box(Modifier.fillMaxSize().background(c.bg).pointerInput(Unit) { detectTapGestures {} }.nestedScroll(hide)) {
                 // Drawn anew when the app comes back: permissions may have changed in the phone's settings
                 key(ui.returns) { Settings(scroll, page, activity, { haptics.open(); ui.customize = true }, { haptics.open(); ui.sheet = "pill" }) }
             }
         }
-        val covered = ui.trip != null || ui.customize || ui.sheet.isNotEmpty() || ui.hud
         val fade = ui.motion
         Nav(ui.tab, wide, bar || ui.tab == "drive", if (wide) right - 20.dp else lift, maxWidth, Modifier.align(if (wide) Alignment.CenterEnd else Alignment.BottomCenter), { part(fade.intro, .4f, 1f) }, !covered) {
             if (it != ui.tab) { haptics.select(); ui.tab = it }
@@ -209,10 +211,10 @@ fun VeloxApp(ui: Ui, activity: MainActivity, sky: Sky) {
 @Composable
 private fun Tab(on: Boolean, content: @Composable () -> Unit) =
     AnimatedVisibility(on, enter = fadeIn(soft(240)) + slideInVertically(soft(340)) { 36 }, exit = fadeOut(soft(180))) { content() }
-/** Details slide in over everything. */
+/** Details slide in over everything, and no touch falls through them. */
 @Composable
 private fun Side(on: Boolean, content: @Composable () -> Unit) =
-    AnimatedVisibility(on, enter = slideInHorizontally(soft(420)) { it }, exit = slideOutHorizontally(soft(360)) { it }) { content() }
+    AnimatedVisibility(on, enter = slideInHorizontally(soft(420)) { it }, exit = slideOutHorizontally(soft(360)) { it }) { Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures {} }) { content() } }
 
 @Composable
 private fun BoxScope.Sheet(on: Boolean, bottom: Dp, close: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
