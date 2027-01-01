@@ -4,6 +4,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -14,10 +17,13 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,10 +37,21 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.layout.LastBaseline
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import kotlinx.coroutines.delay
@@ -56,74 +73,19 @@ fun Settings(scroll: ScrollState, padding: PaddingValues, phone: Phone, customiz
     val prefs = V.prefs
     val haptics = V.haptics
     val c = V.c
-    val unit = prefs.unit
     Heading("Settings")
 
-    Gap(18)
-    Row(Modifier.press("Customize", onClick = customize).fillMaxWidth().clip(V.card).background(c.card).border(1.dp, c.line, V.card).padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Bold("Customize", 22)
-            T("Theme, accent, dial and start button", 16, c.text2, modifier = Modifier.padding(top = 3.dp))
-        }
-        Box(Modifier.size(22.dp).clip(CircleShape).background(c.accent))
-        Ico(Glyphs.next, 20.dp, c.text3, Modifier.padding(start = 10.dp))
-    }
-
-    Section("Driving")
-    Card {
-        Column(Modifier.padding(vertical = 16.dp)) {
-            Bold("Units", 19, modifier = Modifier.padding(bottom = 12.dp))
-            Choice(SpeedUnit.entries.map { it.key to it.label }, prefs.unitKey) { prefs.setUnit(SpeedUnit.of(it)); phone.pinChanged() }
-        }
+    // The page padding is 20 and these rows, rules and the scale stand at 24. Headings add their own 4
+    Column(Modifier.padding(horizontal = 4.dp)) {
+        AlertRow(phone)
         Rule()
-        WideLine("Speed alert", "Warns above it") {
-            fun step(dir: Int) {
-                val old = (prefs.limit * unit.perMs / unit.step).roundToInt() * unit.step
-                val v = if (prefs.limit <= 0) (if (dir < 0) return else unit.first) else (old + dir * unit.step).coerceIn(0, unit.full.last())
-                prefs.limit = (v / unit.perMs).toFloat()
-                if (v > 0) haptics.detent() else haptics.toggle(false)
-                phone.pinChanged()
-            }
-            val value = @Composable { if (prefs.limit > 0) Num(unit.speed(prefs.limit.toDouble()), 26, unit.label) else Bold("Off", 18, c.text2, lines = 1) }
-            BoxWithConstraints {
-                val roomy = maxWidth >= 188.dp
-                Column {
-                    if (!roomy) Box(Modifier.padding(bottom = 10.dp)) { value() }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Step("−", "Lower alert") { step(-1) }
-                        if (roomy) Box(Modifier.width(76.dp), Alignment.Center) { value() } else Box(Modifier.width(10.dp))
-                        Step("+", "Raise alert") { step(1) }
-                    }
-                }
-            }
-        }
+        ChooseRow("Units", SpeedUnit.entries.map { it.key to it.label }, prefs.unitKey) { prefs.setUnit(SpeedUnit.of(it)); phone.pinChanged() }
         Rule()
         SwitchLine("Auto pause", "Leaves stops out of time and average", prefs.autoPause) { prefs.autoPause = it }
-    }
-
-    Section("When you leave Velox")
-    Card {
-        val chip = phone.pinState("chip") != "unsupported"
-        val state = if (prefs.pin == "off") "ok" else phone.pinState(prefs.pin)
-        val hint = when {
-            state == "ask" -> if (prefs.pin == "chip") "Allow live notifications" else "Allow display over apps"
-            prefs.pin == "chip" -> "In the status bar"
-            prefs.pin == "float" -> if (state == "pip") "In a small window" else "Over other apps"
-            else -> "The speed is not shown"
-        }
-        Column(Modifier.padding(vertical = 16.dp)) {
-            Bold("Pin speed", 19)
-            T(hint, 16, if (state == "ask") c.text else c.text2, modifier = Modifier.padding(top = 3.dp, bottom = 12.dp))
-            Choice(listOfNotNull("off" to "Off", if (chip) "chip" to "Bar" else null, "float" to "Float"), prefs.pin) {
-                prefs.pinChoice = it
-                phone.pinChanged()
-                if (it != "off" && phone.pinState(it) == "ask") phone.askPin(it)
-            }
-        }
-        if (prefs.pin == "float" && state != "ok") {
-            Rule()
-            WideLine("Smaller pill", "Needs an extra permission") { Button("Set up", onClick = pillHelp) }
-        }
+        Rule()
+        OtherApps(phone, pillHelp)
+        Rule()
+        CustomizeRow(customize)
     }
 
     Section("Text and display")
@@ -149,9 +111,137 @@ fun Settings(scroll: ScrollState, padding: PaddingValues, phone: Phone, customiz
     T("Version 5.1. Trips are stored only on this phone.", 15, c.text3, modifier = Modifier.fillMaxWidth().padding(start = 4.dp, top = 20.dp))
 }
 
+/** The speed alert: its figure, and the scale that sets it. */
 @Composable
-private fun Step(sign: String, label: String, onClick: () -> Unit) =
-    Box(Modifier.press(shrink = .9f, onClick = onClick).size(56.dp).clip(CircleShape).background(V.c.raised).semantics { contentDescription = label }, Alignment.Center) { Bold(sign, 26) }
+private fun AlertRow(phone: Phone) {
+    val prefs = V.prefs
+    val haptics = V.haptics
+    val c = V.c
+    val unit = prefs.unit
+    val top = unit.full.last()
+    val saved = if (prefs.limit > 0) (prefs.limit * unit.perMs).roundToInt() else 0
+    // Follows the scale, which saves only once it has settled
+    var shown by remember(saved, unit) { mutableStateOf(saved) }
+    fun keep(v: Int) {
+        shown = v
+        prefs.limit = (v / unit.perMs).toFloat()
+        phone.pinChanged()
+    }
+    fun nudge(dir: Int): Boolean {
+        if (shown <= 0 && dir < 0) return true
+        val v = if (shown <= 0) unit.first else ((shown.toFloat() / unit.step).roundToInt() * unit.step + dir * unit.step).coerceIn(0, top)
+        if (v > 0) haptics.detent() else haptics.toggle(false)
+        keep(v)
+        return true
+    }
+
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val digits = numberStyle(64.sp)
+    val small = TextStyle(fontFamily = if (prefs.font == "system") FontFamily.Default else BARLOW, fontSize = 16.sp, fontWeight = FontWeight.Medium, letterSpacing = .01.em)
+    // The room of the widest value and its unit, so nothing moves while the scale does
+    val room = remember(unit, small, density) {
+        val figure = (0..top step unit.step).maxOf { measurer.measure(it.toString(), digits, maxLines = 1).size.width }
+        with(density) { (figure + measurer.measure(unit.label, small, maxLines = 1).size.width).toDp() + 8.dp }
+    }
+
+    Layout(
+        content = {
+            Column {
+                Bold("Speed alert", 18, modifier = Modifier.clearAndSetSemantics {}) // the scale says it
+                T("Vibrates and warns above it", 16, c.text2, modifier = Modifier.padding(top = 4.dp))
+            }
+            Row(Modifier.widthIn(min = room), Arrangement.End) {
+                if (shown > 0) {
+                    BasicText(shown.toString(), Modifier.alignByBaseline(), digits, color = { c.text }, maxLines = 1)
+                    T(unit.label, 16, c.text2, modifier = Modifier.alignByBaseline().padding(start = 8.dp), lines = 1)
+                } else BasicText("Off", Modifier.press { haptics.select(); keep(unit.first) }, digits, color = { c.text2 }, maxLines = 1)
+            }
+        },
+        modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
+    ) { (words, number), limits ->
+        val width = limits.maxWidth
+        val gap = 16.dp.roundToPx()
+        val figure = number.measure(Constraints())
+        val beside = words.maxIntrinsicWidth(Constraints.Infinity) + gap + figure.width <= width
+        val text = words.measure(Constraints(maxWidth = if (beside) width - gap - figure.width else width))
+        // Side by side they share the bottom line, else the figure goes under the helper line
+        val base = maxOf(text[LastBaseline], figure[FirstBaseline])
+        val textY = if (beside) base - text[LastBaseline] else 0
+        val figureY = if (beside) base - figure[FirstBaseline] else text.height + 4.dp.roundToPx()
+        layout(width, maxOf(textY + text.height, figureY + figure.height)) {
+            text.place(0, textY)
+            figure.place(width - figure.width, figureY)
+        }
+    }
+    Gap(20)
+    FlatScale("Speed alert", shown, 0, top, unit.step, 24.dp,
+        tickEvery = when (unit) { SpeedUnit.KMH -> 5f; SpeedUnit.MPH -> 2.5f; SpeedUnit.MS -> 1f },
+        majorEvery = when (unit) { SpeedUnit.KMH -> 20; SpeedUnit.MPH -> 10; SpeedUnit.MS -> 4 },
+        tickLabel = { if (it == 0) "Off" else it.toString() },
+        state = if (shown > 0) "$shown ${unit.label}" else "Off",
+        actions = listOf(
+            CustomAccessibilityAction("Lower alert") { nudge(-1) },
+            CustomAccessibilityAction("Raise alert") { nudge(1) },
+            CustomAccessibilityAction("Turn off") { haptics.toggle(false); keep(0); true },
+        ),
+        onChange = { shown = it }, onDone = ::keep)
+    Gap(12)
+}
+
+/** Where the speed shows outside Velox, and what that still needs from the phone. */
+@Composable
+private fun OtherApps(phone: Phone, pillHelp: () -> Unit) {
+    val prefs = V.prefs
+    val c = V.c
+    val chip = phone.pinState("chip") != "unsupported"
+    val state = if (prefs.pin == "off") "ok" else phone.pinState(prefs.pin)
+    val hint = when {
+        state == "ask" -> if (prefs.pin == "chip") "Allow live notifications" else "Allow display over apps"
+        prefs.pin == "chip" && chip -> "In the status bar"
+        prefs.pin == "float" -> if (state == "pip") "In a small window" else "Over other apps"
+        else -> null
+    }
+    val helper: (@Composable () -> Unit)? = if (hint == null) null else @Composable {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            T(hint, 16, if (state == "ask") c.text else c.text2, modifier = Modifier.weight(1f, fill = false))
+            if (state == "ask") TextAction("Allow") { phone.askPin(prefs.pin) }
+        }
+    }
+    ChooseRow("Speed in other apps", listOfNotNull("off" to "Off", if (chip) "chip" to "Bar" else null, "float" to "Float"), prefs.pin, helper = helper) {
+        prefs.pinChoice = it
+        phone.pinChanged()
+        if (it != "off" && phone.pinState(it) == "ask") phone.askPin(it)
+    }
+    if (prefs.pin == "float" && state != "ok") {
+        Rule()
+        BoxWithConstraints {
+            val roomy = maxWidth >= 270.dp
+            Column {
+                Line("Smaller pill", "Needs an extra permission") { if (roomy) TextAction("Set up", Modifier.offset(x = 12.dp), pillHelp) }
+                if (!roomy) TextAction("Set up", Modifier.offset(x = (-12).dp).padding(bottom = 12.dp), pillHelp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CustomizeRow(open: () -> Unit) = BoxWithConstraints {
+    val prefs = V.prefs
+    val c = V.c
+    val source = remember { MutableInteractionSource() }
+    val down by pressed(source)
+    val focus by source.collectIsFocusedAsState()
+    val value = prefs.dial.replaceFirstChar { it.uppercase() } + ", " + (ACCENTS.firstOrNull { it.key == prefs.accent }?.name ?: "Custom")
+    val roomy = maxWidth >= 270.dp
+    val touch = Modifier.clickable(source, null, onClickLabel = "Customize", role = Role.Button, onClick = open).pressFill({ down }, c.raised, V.inner, 12.dp, focused = { focus })
+    Line("Customize", if (roomy) "" else value, touch) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (roomy) T(value, 16, c.text2, lines = 1)
+            Ico(Glyphs.next, 20.dp, c.text2, Modifier.padding(start = 12.dp))
+        }
+    }
+}
 
 private val SIZES = listOf("small" to "Small", "normal" to "Normal", "large" to "Large", "larger" to "Extra large")
 

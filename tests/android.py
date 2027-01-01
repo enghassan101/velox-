@@ -554,6 +554,9 @@ def suite_looks():
     time.sleep(1)
     shot("settings-1")
     assert bar_hidden(), "The status bar shows in Settings"
+    # The daily settings need no scrolling
+    for label in ("Speed alert", "Units", "Auto pause", "Speed in other apps", "Customize"):
+        assert wait_for(label, True)[3] < 745, f"{label!r} is below the first screen"
     for n in (2, 3):
         swipe(206, 700, 206, 150, 900)
         time.sleep(1)
@@ -703,14 +706,41 @@ def suite_safety():
         print("\n".join(lines[-6:]))
         return sum("ALARM" in l for l in lines)
 
+    def off_figure():
+        """The speed alert figure reading Off. A choice under the scale says Off too, so it must stand above."""
+        top = wait_for("Speed alert", True)[1]
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline:
+            try:
+                for value, box in nodes():
+                    if "Off" in value.split(" | ") and box[3] <= top:
+                        return box
+            except (ET.ParseError, subprocess.SubprocessError):
+                pass
+            time.sleep(.5)
+        shot("missing")
+        raise AssertionError("The speed alert does not read Off")
+
     install(APK)
     night(True)
     launch()
     wait_for("Settings")
     tap("Settings")
-    scroll_to("Raise alert", low=780)
-    tap("Raise alert")
-    tap("Lower alert")
+    press(*centre(off_figure()))
+    wait_for("60", True)
+    assert sum("Speed alert" in value.split(" | ") for value, _ in nodes()) == 1, "The speed alert is spoken twice"
+    # A tap one step left of the hand lowers by one step
+    x, y = centre(wait_for("Speed alert", True))
+    press(x - 24, y)
+    wait_for("50", True)
+    line, figure = wait_for("Vibrates and warns above it"), wait_for("50", True)
+    assert 0 < line[1] < line[3] <= y and figure[1] < line[3] and figure[3] > line[1], f"The title leaves its figure: {line} and {figure}"
+    # Down to the first step and once more it reads Off
+    for _ in range(5):
+        press(x - 24, y)
+    press(*centre(off_figure()))
+    wait_for("60", True)
+    press(x - 24, y)
     wait_for("50", True)
     back()
     record(0, 4)  # at 56 km/h

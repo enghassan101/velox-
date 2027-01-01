@@ -191,7 +191,7 @@ Verify:
 - Builder: `grep -n "fun scaleValue" android/app/src/main/kotlin/com/hassanahmad/velox/TripMath.kt` finds one line.
 - Main session (run C): unit tests and lint green.
 
-### [ ] T7: Settings, daily settings on top
+### [x] T7: Settings, daily settings on top
 Covers: M6, M7, M8, X2
 Depends on: T6
 Files: `SRC/Settings.kt`, `tests/android.py` (modify)
