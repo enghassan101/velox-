@@ -20,7 +20,6 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -122,7 +121,6 @@ object Glyphs {
     val gear = Glyph("M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" + circle(12, 12, 3))
     val back = Glyph("m15 18-6-6 6-6")
     val next = Glyph("m9 18 6-6-6-6")
-    val choose = Glyph("m7 15 5 5 5-5M7 9l5-5 5 5")
     val search = Glyph(circle(11, 11, 8) + "M21 21l-4.3-4.3")
     val close = Glyph("M18 6 6 18M6 6l12 12")
     val phone = Glyph(circle(12, 12, 9), "M12 3a9 9 0 0 1 0 18z")
@@ -239,21 +237,14 @@ fun Card(modifier: Modifier = Modifier, padding: Dp = 20.dp, content: @Composabl
 @Composable fun Gap(h: Int) = Spacer(Modifier.height(h.dp))
 
 @Composable
-fun Line(title: String, sub: String = "", modifier: Modifier = Modifier, subColor: Color = V.c.text2, end: @Composable () -> Unit = {}) =
+fun Line(title: String, sub: String = "", modifier: Modifier = Modifier, subColor: Color = V.c.text2, titleColor: Color = V.c.text, end: @Composable () -> Unit = {}) =
     Row(modifier.fillMaxWidth().defaultMinSize(minHeight = 64.dp).padding(vertical = 12.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 16.dp)) {
-            Bold(title, 18)
+            Bold(title, 18, titleColor)
             if (sub.isNotEmpty()) T(sub, 16, subColor, modifier = Modifier.padding(top = 4.dp))
         }
         end()
     }
-
-/** A line with a wide control: on narrow or enlarged screens the control moves below the text. */
-@Composable
-fun WideLine(title: String, sub: String, end: @Composable () -> Unit) = BoxWithConstraints {
-    if (maxWidth >= 270.dp) Line(title, sub, end = end)
-    else Column(Modifier.padding(bottom = 14.dp)) { Line(title, sub); end() }
-}
 
 @Composable
 fun SwitchLine(title: String, sub: String = "", on: Boolean, onChange: (Boolean) -> Unit) {

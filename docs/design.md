@@ -189,7 +189,7 @@ Order:
 
 ### Everything: back to 100%
 
-When the saved value is not 100, a text action **"Back to 100%"** (16, 600, `text`, `raised` capsule, 48 tall) appears between the title and the figure. One tap applies 100 with `haptics.select()`, and it disappears. The row is already tall enough, so nothing moves. On a narrow width it sits under the title. While dragging, only the figure and scale change; the page resizes on release.
+When the saved value is not 100, a text action **"Back to 100%"** (16, 600, `text`, no fill at rest, 48 tall) appears between the title and the figure. One tap applies 100 with `haptics.select()`, and it disappears. The row is already tall enough, so nothing moves. On a narrow width it sits under the title. While dragging, only the figure and scale change; the page resizes on release.
 
 ### States
 

@@ -212,7 +212,7 @@ Verify:
 - Builder: `python -m py_compile tests/android.py`; `grep -nE "Pin speed|Step\(" android/app/src/main/kotlin/com/hassanahmad/velox/Settings.kt` finds nothing.
 - Main session (run C): `safety`, `drive`, `looks` green.
 
-### [ ] T8: Settings, size and phone rows, and the look checks
+### [x] T8: Settings, size and phone rows, and the look checks
 Covers: M6, M7, M8, M9, M10, M12, X1, X2, A1
 Depends on: T7
 Files: `SRC/Settings.kt`, `SRC/Parts.kt`, `tests/android.py` (modify)

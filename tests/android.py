@@ -1,4 +1,5 @@
-"""Exercise the APK on a booted Android emulator: python3 tests/android.py drive|upgrade|looks|safety"""
+"""Exercise the APK on a booted Android emulator: python3 tests/android.py drive|upgrade|looks|safety
+The source checks need no emulator: python3 tests/android.py rules"""
 import math
 import os
 import re
@@ -9,6 +10,7 @@ import xml.etree.ElementTree as ET
 
 APK, OLD = "build/android/velox-universal.apk", "build/old/velox-universal.apk"
 package = "com.hassanahmad.velox.preview"
+SOURCES = "android/app/src/main/kotlin/com/hassanahmad/velox/"
 DRIVE = ("Start", "Hold to stop", "HUD mode", "Velox")  # what only the drive screen shows
 
 
@@ -180,6 +182,31 @@ def held(label, name, exact=False):
     finger.wait(timeout=40)
     assert answers, f"{label!r} does not answer a resting finger"
     return rest, down
+
+
+def accent_share(colour, height=740):
+    """How much of the screen above this height is within 12 of the colour, from one screencap."""
+    raw = screen()
+    width = int.from_bytes(raw[:4], "little")
+    end = 16 + width * height * 4
+    close = sum(all(abs(raw[at + k] - colour[k]) <= 12 for k in range(3)) for at in range(16, end, 4))
+    return close / (width * height)
+
+
+def tap_scale(dx):
+    """Taps the Everything scale dx pixels from its hand. The page is laid out anew, and the scale must stay put."""
+    scroll_to("Everything")
+    x, y = centre(wait_for("Everything", True))
+    press(x + dx, y)
+    time.sleep(1.5)
+    moved = centre(wait_for("Everything", True))[1] - y
+    assert abs(moved) < 40, f"The Everything scale moved {moved} px from under the finger"
+
+
+def scroll_top():
+    for _ in range(4):
+        swipe(206, 250, 206, 700, 200)
+    time.sleep(1)
 
 
 def light():
@@ -497,9 +524,61 @@ def suite_upgrade():
     wait_for("2 trips")
 
 
+def suite_rules():
+    """Text sizes, durations and distances stay on the design's scale. Reads the sources, needs no device."""
+    number = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?|\.\d+)")
+    ignored = r'''"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])+'|//[^\n]*|/\*[\s\S]*?\*/'''
+    sizes = lambda n: n in (14, 16, 18, 22, 26, 32, 40, 64)
+    durations = lambda n: n in (100, 150, 250, 300)
+    grid = lambda n: n == 2 or n % 4 == 0
+    wrong = []
+    for name in ("Settings.kt", "Controls.kt"):
+        with open(SOURCES + name, encoding="utf-8") as file:
+            # Comments and strings become blanks, so that line numbers stay
+            code = re.sub(ignored, lambda m: re.sub(r"[^\n]", " ", m[0]), file.read())
+
+        def check(start, end, allowed, what):
+            for m in number.finditer(code, start, end):
+                if not allowed(float(m[1])):
+                    line = code.count("\n", 0, m.start()) + 1
+                    wrong.append(f"{SOURCES}{name}:{line}: {what} {m[1]}")
+
+        for m in re.finditer(number.pattern + r"f?\.sp\b", code):
+            check(m.start(), m.end(), sizes, "text size")
+        calls = r"(?<!\w)(T|Bold|Num|numberStyle|soft|tween|animate|padding|PaddingValues|spacedBy|Gap)(?:<[\w<>, ]*>)?\("
+        for m in re.finditer(calls, code):
+            call, args, depth, start = m[1], [], 0, m.end()
+            # Where each argument of the call begins and ends
+            for i in range(m.end(), len(code)):
+                if code[i] in "([{":
+                    depth += 1
+                elif depth:
+                    depth -= code[i] in ")]}"
+                elif code[i] in ",)":
+                    args.append((start, i))
+                    start = i + 1
+                    if code[i] == ")":
+                        break
+            if call in ("soft", "tween", "animate"):
+                for arg in args:
+                    check(*arg, durations, f"{call} duration")
+            elif call in ("padding", "PaddingValues", "spacedBy", "Gap"):
+                for arg in args:
+                    check(*arg, grid, f"{call} distance")
+            else:
+                named = [(a, b) for a, b in args if re.match(r"\s*size\s*=", code[a:b])]
+                at = 0 if call == "numberStyle" else 1
+                for arg in named or args[at:at + 1]:
+                    check(*arg, sizes, f"{call} size")
+    if wrong:
+        print("\n".join(wrong))
+    assert not wrong, f"{len(wrong)} values off the design's scale"
+
+
 def suite_looks():
     """A picture of every page and style."""
     global winding
+    suite_rules()
     winding = True
     install(APK)
     night(True)
@@ -557,34 +636,43 @@ def suite_looks():
     # The daily settings need no scrolling
     for label in ("Speed alert", "Units", "Auto pause", "Speed in other apps", "Customize"):
         assert wait_for(label, True)[3] < 745, f"{label!r} is below the first screen"
+    # The accent stays on small parts, in dark and in light
+    share = accent_share((255, 106, 43))
+    assert 0 < share < .01, f"The accent covers {share:.2%} of Settings"
+    night(False)
+    time.sleep(2)
+    assert light(), "Settings stays dark on a light phone"
+    shot("settings-light")
+    share = accent_share((224, 74, 10))
+    assert 0 < share < .01, f"The accent covers {share:.2%} of light Settings"
+    night(True)
+    time.sleep(2)
     for n in (2, 3):
         swipe(206, 700, 206, 150, 900)
         time.sleep(1)
         shot(f"settings-{n}")
-    # Text and display: the menu, the chips and a typed size
-    scroll_to("Text size")
-    tap("Text size")
-    wait_for("Extra large")
+    assert wait_for("Version")[3] < 790, "Settings ends more than two swipes down"
+    # Size: the four text samples, then the flat scale
+    scroll_top()
+    scroll_to("Extra large", low=500)  # larger text pushes the row down
     shot("text-menu")
-    tap("Extra large")
+    tap("Extra large", True)
     time.sleep(1)
     shot("text-larger")
-    tap("Text size")
+    scroll_to("Normal")
     tap("Normal", True)
-    scroll_to("115%")
-    tap("115%", True)
     time.sleep(1)
+    # One step of the scale is 12 px at 100%, 18 at 150%
+    tap_scale(36)
+    wait_for("115%", True)
     shot("scale-115")
-    scroll_to("100%")
-    tap("100%", True)
-    time.sleep(1)
-    for size in (150, 200):
-        # Any other size comes from the slider, which runs from 50 to 200
-        scroll_to("Scale in percent")
-        left, top, right, bottom = wait_for("Scale in percent")
-        press(left + 14 + (right - left - 28) * (size - 50) // 150, (top + bottom) // 2)
-        time.sleep(1.5)
-        scroll_to(f"{size}%")  # the page has grown, so it may have moved away
+    scroll_to("Back to 100%")
+    tap("Back to 100%", True)
+    wait_for("100%", True)
+    assert not visible("Back to 100%"), "Back to 100% shows at 100%"
+    for size, dx in ((150, 120), (200, 180)):
+        tap_scale(dx)
+        wait_for(f"{size}%", True)
         shot(f"scale-{size}")
         scroll_to("Units")
         shot(f"scale-{size}-settings")
@@ -592,11 +680,10 @@ def suite_looks():
         time.sleep(1)
         shot(f"scale-{size}-drive")
         tap("Settings")
-        scroll_to("100%")
-        tap("100%", True)
-        time.sleep(1)
-    for _ in range(4):
-        swipe(206, 250, 206, 700, 200)
+    scroll_to("Back to 100%")
+    tap("Back to 100%", True)
+    wait_for("100%", True)
+    scroll_top()
 
     tap("Customize")
     wait_for("Search options")
@@ -798,12 +885,15 @@ def suite_safety():
 
 
 suite = sys.argv[1]
-prepare()
-try:
-    globals()["suite_" + suite]()
-except BaseException:
-    shot("failed")
-    print(crashes())
-    raise
-assert package not in crashes(), crashes()
+if suite == "rules":
+    suite_rules()  # no device: nothing to prepare, no picture to take
+else:
+    prepare()
+    try:
+        globals()["suite_" + suite]()
+    except BaseException:
+        shot("failed")
+        print(crashes())
+        raise
+    assert package not in crashes(), crashes()
 print("Passed:", suite)
