@@ -108,7 +108,9 @@ class Ui {
     var haptics: Haptics? = null
     val motion = DialMotion()
 
-    fun open(t: TripMeta) { haptics?.open(); hud = false; sheet = ""; trip = t }
+    fun open(t: TripMeta) { haptics?.open(); show(t) }
+    /** Opens a trip without a tick, so the buzz of a stopped trip is not cut short. */
+    fun show(t: TripMeta) { hud = false; sheet = ""; trip = t }
     /** Closes the top screen. False when only the drive screen is left. */
     fun back(): Boolean {
         when {
@@ -249,8 +251,13 @@ private fun Nav(tab: String, wide: Boolean, shown: Boolean, inset: Dp, room: Dp,
     val capsule = Modifier.shadow(if (c.dark) 0.dp else 12.dp, CircleShape).clip(CircleShape).background(if (c.dark) c.raised else c.card).border(1.dp, c.line, CircleShape)
         // Swallows touches between the icons, so they never reach the page below
         .pointerInput(Unit) { detectTapGestures {} }.padding(5.dp)
-    val icon = @Composable { i: Int, at: Modifier -> Ico(TABS[i].third, ICON, lerp(c.text2, c.onAccent, grow[i].value), at) }
-    fun Modifier.tab(i: Int) = selectable(TABS[i].first == tab, null, null, usable, Role.Tab) { pick(TABS[i].first) }.semantics { contentDescription = TABS[i].second }
+    val sources = remember { TABS.map { MutableInteractionSource() } }
+    val down = sources.map { pressed(it) }
+    // A held tab shows a circle behind its icon, the open one shrinks a little
+    val icon = @Composable { i: Int, at: Modifier -> Ico(TABS[i].third, ICON, lerp(c.text2, c.onAccent, grow[i].value),
+        at.drawBehind { drawCircle(c.text, 24.dp.toPx(), alpha = .12f * down[i].value * (1 - grow[i].value)) }) }
+    fun Modifier.tab(i: Int) = selectable(TABS[i].first == tab, sources[i], null, usable, Role.Tab) { pick(TABS[i].first) }.semantics { contentDescription = TABS[i].second }
+        .graphicsLayer { val by = 1f - .06f * down[i].value * grow[i].value; scaleX = by; scaleY = by }
 
     if (wide) {
         val step = 54.dp
@@ -263,7 +270,7 @@ private fun Nav(tab: String, wide: Boolean, shown: Boolean, inset: Dp, room: Dp,
     }
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val style = TextStyle(fontFamily = if (V.prefs.font == "system") FontFamily.Default else BARLOW, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, letterSpacing = .01.em)
+    val style = TextStyle(fontFamily = if (V.prefs.font == "system") FontFamily.Default else BARLOW, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, letterSpacing = .01.em)
     val words = remember(style, density) { TABS.map { with(density) { measurer.measure(it.second, style, maxLines = 1).size.width.toDp() } } }
     val word = words.maxOf { it }
     // All tabs open to the same width, so the capsule never changes size. Very large text leaves room for the icons only.

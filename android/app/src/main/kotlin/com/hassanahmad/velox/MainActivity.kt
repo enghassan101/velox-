@@ -120,7 +120,7 @@ class MainActivity : ComponentActivity(), Phone {
         if (import.needed) import.start(this) else ui.ready = true
         holdFirstFrame()
 
-        engine.onSaved = { ui.open(it) }
+        engine.onSaved = { ui.show(it) }
         val still = Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
         val haptics = Haptics(window.decorView, prefs)
         setContent {

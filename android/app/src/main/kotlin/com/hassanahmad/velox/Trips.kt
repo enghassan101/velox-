@@ -2,8 +2,11 @@ package com.hassanahmad.velox
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -45,6 +48,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
@@ -73,7 +77,12 @@ private fun hour(t: Long) = DateFormat.getTimeInstance(DateFormat.SHORT).format(
 fun TripRow(meta: TripMeta, sub: String, open: () -> Unit) {
     val c = V.c
     val unit = V.prefs.unit
-    BoxWithConstraints { val roomy = maxWidth >= 260.dp; Row(Modifier.press("Open trip", onClick = open).fillMaxWidth().padding(horizontal = 4.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+    val source = remember { MutableInteractionSource() }
+    val down by pressed(source)
+    val focus by source.collectIsFocusedAsState()
+    // The page pads by 20 dp, so 8 more on each side ends the fill 12 dp from the screen edge
+    BoxWithConstraints { val roomy = maxWidth >= 260.dp; Row(Modifier.clickable(source, null, onClickLabel = "Open trip", role = Role.Button, onClick = open).fillMaxWidth()
+        .pressFill({ down }, c.raised, V.inner, 8.dp, { focus }).padding(horizontal = 4.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
         val dots = remember(meta.mini) { meta.mini.split(" ").mapNotNull { p -> p.split(",").mapNotNull { it.toFloatOrNull() }.takeIf { it.size == 2 } } }
         if (roomy) Canvas(Modifier.padding(end = 15.dp).size(48.dp)) {
             if (dots.isEmpty()) return@Canvas

@@ -149,7 +149,7 @@ Verify:
 - Builder: `python -m py_compile tests/android.py`; `grep -n "soft(220)" android/app/src/main/kotlin/com/hassanahmad/velox/Parts.kt` finds nothing.
 - Main session (run B): `looks` green, held pictures show the fill.
 
-### [ ] T4: Trip rows and nav tabs answer the finger, and the stop vibration is not cut
+### [x] T4: Trip rows and nav tabs answer the finger, and the stop vibration is not cut
 Covers: A1, A2
 Depends on: T3
 Files: `SRC/Ui.kt`, `SRC/Trips.kt`, `SRC/MainActivity.kt` (modify)
