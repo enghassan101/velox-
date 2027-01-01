@@ -1,6 +1,5 @@
 package com.hassanahmad.velox
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -19,31 +18,24 @@ import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -269,64 +261,28 @@ fun SwitchLine(title: String, sub: String = "", on: Boolean, onChange: (Boolean)
     }
 }
 
-/** One choice out of a few, side by side. */
+/** A colour picked along its gradient. onChange follows the finger. */
 @Composable
-fun Choice(options: List<Pair<String, String>>, value: String, modifier: Modifier = Modifier, glyphs: List<Glyph>? = null, onPick: (String) -> Unit) {
-    val haptics = V.haptics
-    val item = RoundedCornerShape((V.corner * .72f - 4.dp).coerceAtLeast(0.dp))
-    Row(modifier.fillMaxWidth().clip(V.inner).background(V.c.raised).padding(4.dp)) {
-        options.forEachIndexed { i, (key, name) ->
-            val on = key == value
-            val fill by animateColorAsState(if (on) V.c.text else V.c.text.copy(alpha = 0f), soft())
-            val ink = if (on) V.c.bg else V.c.text2
-            val source = remember { MutableInteractionSource() }
-            val down by pressed(source)
-            Row(Modifier.weight(1f).selectable(on, source, null, role = Role.RadioButton) { if (!on) { haptics.select(); onPick(key) } }
-                .graphicsLayer { val by = 1f - .06f * down; scaleX = by; scaleY = by }.clip(item).background(fill)
-                .defaultMinSize(minHeight = 48.dp).padding(horizontal = 2.dp), Arrangement.Center, Alignment.CenterVertically) {
-                if (glyphs != null) { Ico(glyphs[i], 17.dp, ink); Spacer(Modifier.width(7.dp)) }
-                Bold(name, 16, ink, lines = 1)
-            }
-        }
-    }
-}
-
-/** A choice you can see: a small preview with its name underneath. */
-@Composable
-fun Preview(name: String, on: Boolean, modifier: Modifier, ratio: Float = 1.7f, background: Color = V.c.bg, onPick: () -> Unit, content: @Composable BoxScope.() -> Unit) {
-    val haptics = V.haptics
-    val edge by animateColorAsState(if (on) V.c.text else V.c.line, soft())
-    val source = remember { MutableInteractionSource() }
-    val down by pressed(source)
-    Column(modifier.selectable(on, source, null, role = Role.RadioButton) { if (!on) { haptics.select(); onPick() } }
-        .graphicsLayer { val by = 1f - .06f * down; scaleX = by; scaleY = by }, horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.fillMaxWidth().aspectRatio(ratio).clip(V.inner).background(background).border(if (on) 2.dp else 1.dp, edge, V.inner), Alignment.Center, content = content)
-        T(name, 16, if (on) V.c.text else V.c.text2, if (on) FontWeight.SemiBold else FontWeight.Medium, Modifier.padding(top = 8.dp), lines = 1)
-    }
-}
-
-/** onChange follows the finger, onDone comes once at the end. */
-@Composable
-fun Slider(label: String, value: Int, range: IntRange, modifier: Modifier = Modifier, step: Int = 1, track: List<Color>? = null, onChange: (Int) -> Unit = {}, onDone: (Int) -> Unit = {}) {
+fun Slider(label: String, value: Int, range: IntRange, track: List<Color>, onChange: (Int) -> Unit) {
     val c = V.c
     val haptics = V.haptics
-    var held by remember { mutableStateOf<Int?>(null) }
-    val shown = held ?: value
     val change by rememberUpdatedState(onChange)
-    val done by rememberUpdatedState(onDone)
     val current by rememberUpdatedState(value)
     val grip = remember { MutableInteractionSource() }
     val grown by pressed(grip)
-    Canvas(modifier.fillMaxWidth().height(48.dp)
+    Canvas(Modifier.fillMaxWidth().height(48.dp)
         .semantics {
             contentDescription = label
-            progressBarRangeInfo = ProgressBarRangeInfo(shown.toFloat(), range.first.toFloat()..range.last.toFloat())
-            setProgress { v -> val n = v.roundToInt().coerceIn(range); change(n); done(n); true }
+            progressBarRangeInfo = ProgressBarRangeInfo(value.toFloat(), range.first.toFloat()..range.last.toFloat())
+            setProgress { v -> change(v.roundToInt().coerceIn(range)); true }
         }
-        .pointerInput(range, step) {
+        .pointerInput(range) {
             val pad = 14.dp.toPx()
-            fun at(x: Float) = (range.first + ((x - pad) / (size.width - 2 * pad)).coerceIn(0f, 1f) * (range.last - range.first)).let { (it / step).roundToInt() * step }.coerceIn(range)
-            fun move(x: Float) { val n = at(x); if (n != (held ?: current)) haptics.detent(.35f); held = n; change(n) }
+            fun move(x: Float) {
+                val n = (range.first + ((x - pad) / (size.width - 2 * pad)).coerceIn(0f, 1f) * (range.last - range.first)).roundToInt()
+                if (n != current) haptics.detent(.35f)
+                change(n)
+            }
             awaitEachGesture {
                 val down = awaitFirstDown()
                 val touch = PressInteraction.Press(down.position)
@@ -343,22 +299,18 @@ fun Slider(label: String, value: Int, range: IntRange, modifier: Modifier = Modi
                 } finally {
                     grip.tryEmit(if (kept) PressInteraction.Release(touch) else PressInteraction.Cancel(touch))
                 }
-                held?.let { done(it) }
-                held = null
             }
         }) {
         val pad = 14.dp.toPx()
         val y = size.height / 2
-        val x = pad + (size.width - 2 * pad) * (shown - range.first) / (range.last - range.first)
-        val w = 7.dp.toPx()
-        if (track != null) drawLine(Brush.horizontalGradient(track, pad, size.width - pad), Offset(pad, y), Offset(size.width - pad, y), w * 1.6f, StrokeCap.Round)
-        else {
-            drawLine(c.track, Offset(pad, y), Offset(size.width - pad, y), w, StrokeCap.Round)
-            drawLine(c.accent, Offset(pad, y), Offset(x, y), w, StrokeCap.Round)
-        }
-        val more = grown.dp.toPx()
-        drawCircle(Color.Black.copy(alpha = .28f), 13.5.dp.toPx() + more, Offset(x, y + 1.dp.toPx()))
-        drawCircle(if (c.dark || track != null) Color(0xFFF4F3F0) else c.text, 12.dp.toPx() + more, Offset(x, y))
+        val x = pad + (size.width - 2 * pad) * (value - range.first) / (range.last - range.first)
+        drawLine(Brush.horizontalGradient(track, pad, size.width - pad), Offset(pad, y), Offset(size.width - pad, y), 11.dp.toPx(), StrokeCap.Round)
+        // The hand, outlined in the page's colour so it reads on every part of the track
+        val wide = (4f + 1.5f * grown).dp.toPx()
+        val tall = (28f + 4f * grown).dp.toPx()
+        val edge = 1.5.dp.toPx()
+        drawRect(c.bg, Offset(x - wide / 2 - edge, y - tall / 2 - edge), Size(wide + 2 * edge, tall + 2 * edge))
+        drawRect(c.text, Offset(x - wide / 2, y - tall / 2), Size(wide, tall))
     }
 }
 

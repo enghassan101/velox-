@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -35,18 +34,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
@@ -59,6 +54,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -109,12 +105,36 @@ fun Customize(padding: PaddingValues, back: () -> Unit) {
                     Rule()
                     Accents(width)
                 }
-                Section("Colour")
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { ThemeCard(); BackgroundCard(); GlowCard() }
-                Section("Shape")
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { CornerCard(); FontCard() }
-                Section("Drive")
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { RangeCard(); StartCard(); ShowCard() }
+                Column(Modifier.padding(horizontal = 4.dp)) {
+                    Rule()
+                    ChooseRow("Theme", listOf("system" to "System", "light" to "Light", "dark" to "Dark"), prefs.theme) { prefs.theme = it }
+                    Rule()
+                    ChooseRow("Background", listOf("black", "carbon", "ink").map { it to backgroundName(it, c.dark) }, prefs.background) { prefs.background = it }
+                    Rule()
+                    ChooseRow("Font", listOf("velox" to "Velox", "system" to "System"), prefs.font) { prefs.font = it }
+                    Rule()
+                    Corners()
+                    Rule()
+                    SwitchLine("Glow", "Soft light behind the dial", prefs.glow) { prefs.glow = it }
+                    if (prefs.glow) {
+                        Rule()
+                        GlowStrength()
+                    }
+                }
+                Section("Drive screen")
+                Column(Modifier.padding(horizontal = 4.dp)) {
+                    Rule()
+                    val unit = prefs.unit
+                    ChooseRow("Dial up to", listOf("bike", "city", "full").map { it to unit.marks(it).last().toString() }, prefs.range) { prefs.range = it }
+                    Rule()
+                    ChooseRow("Start", listOf("ring" to "Ring", "pill" to "Pill", "slide" to "Slide"), prefs.start) { prefs.start = it }
+                    Rule()
+                    SwitchLine("Trip stats", on = prefs.stats) { prefs.stats = it }
+                    Rule()
+                    SwitchLine("Compass", on = prefs.compass) { prefs.compass = it }
+                    Rule()
+                    SwitchLine("Last trip", on = prefs.lastTrip) { prefs.lastTrip = it }
+                }
             }
         }
     }
@@ -130,8 +150,9 @@ private fun StillDial(style: String, colors: Palette, width: Dp, modifier: Modif
     val density = LocalDensity.current
     val k = width / 360f
     fun textOf(units: Float) = with(density) { (k * units).toSp() }
+    val small = textOf(19f) // in the dial's own units, as it draws its numbers
     val labels = remember(marks, width, density, style, full) {
-        if (full) marks.mapIndexed { i, m -> measurer.measure(if (style != "arc" || i % 2 == 0) m.toString() else "", numberStyle(textOf(19f))) } else emptyList()
+        if (full) marks.mapIndexed { i, m -> measurer.measure(if (style != "arc" || i % 2 == 0) m.toString() else "", numberStyle(small)) } else emptyList()
     }
     val look = DialLook(style, marks.size, labels, null, false, if (marks[1] == 20 || marks[1] == 2) 4 else 5)
     val big = style == "minimal"
@@ -140,7 +161,7 @@ private fun StillDial(style: String, colors: Palette, width: Dp, modifier: Modif
         Column(Modifier.offset(y = k * (if (!full) 2f else if (big) 8f else 14f)), horizontalAlignment = Alignment.CenterHorizontally) {
             BasicText((marks.last() * STILL).roundToInt().toString(), style = numberStyle(textOf(digits)).copy(letterSpacing = 0.em, lineHeight = .86.em), color = { colors.text }, maxLines = 1, softWrap = false)
             // In a thumbnail the dial's own size would leave the unit too small to read
-            val letters = if (full) textOf(19f) else with(density) { 12.dp.toSp() }
+            val letters = if (full) small else with(density) { 12.dp.toSp() }
             if (full || preview && big) Box(Modifier.offset(y = k * if (big) -26f else 0f).defaultMinSize(minHeight = if (full) 40.dp else 0.dp), Alignment.TopCenter) {
                 BasicText(unit.label, style = TextStyle(fontFamily = BARLOW, fontWeight = FontWeight.SemiBold, fontSize = letters), color = { colors.text2 })
             }
@@ -259,146 +280,56 @@ private fun Accents(width: Dp) {
     }
 }
 
+/** A title, its value at the far end and the scale under them. Unseen copies of [all] hold the value's room. */
 @Composable
-private fun CardTitle(text: String, end: String = "") = Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 12.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-    Bold(text, 19)
-    if (end.isNotEmpty()) T(end, 16, V.c.text2)
+private fun Scaled(title: String, value: String, all: List<String>, scale: @Composable () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(top = 24.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+        Bold(title, 18, modifier = Modifier.weight(1f).clearAndSetSemantics {}) // the scale says it
+        Box(contentAlignment = Alignment.CenterEnd) {
+            for (other in all) T(other, 16, modifier = Modifier.alpha(0f).clearAndSetSemantics {}, lines = 1)
+            T(value, 16, V.c.text2, lines = 1)
+        }
+    }
+    Gap(20)
+    scale()
+    Gap(12)
 }
 
+private fun cornerWord(corner: Int) = when {
+    corner == 0 -> "Square"
+    corner < 15 -> "Soft"
+    corner < 30 -> "Rounded"
+    else -> "Round"
+}
+
+/** The corner scale and, under it, the app's two button shapes as the scale leaves them. */
 @Composable
-private fun ThemeCard() = Card {
+private fun Corners() {
     val prefs = V.prefs
-    val phoneDark = androidx.compose.foundation.isSystemInDarkTheme()
-    CardTitle("Theme")
-    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
-        val dark = remember(prefs.accent, prefs.background, prefs.hue, prefs.tone) { palette(prefs, true) }
-        val light = remember(prefs.accent, prefs.background, prefs.hue, prefs.tone) { palette(prefs, false) }
-        for ((key, name) in listOf("system" to "System", "light" to "Light", "dark" to "Dark")) Preview(name, prefs.theme == key, Modifier.weight(1f), 1.35f, onPick = { prefs.theme = key }) {
-            Canvas(Modifier.fillMaxSize()) {
-                screen(if (key == "light" || key == "system") light else dark)
-                // System is half light, half dark
-                if (key == "system") drawContext.canvas.run {
-                    save()
-                    clipRect(size.width / 2, 0f, size.width, size.height)
-                    screen(dark)
-                    restore()
-                }
+    val c = V.c
+    val word = cornerWord(prefs.corner)
+    Scaled("Corners", word, listOf("Square", "Soft", "Rounded", "Round")) {
+        FlatScale("Corners", prefs.corner, 0, 40, 1, 6.dp, tickEvery = 2f, majorEvery = 10,
+            tickLabel = { when (it) { 0 -> "Square"; 40 -> "Round"; else -> null } },
+            state = word, onChange = { prefs.corner = it })
+        Gap(4)
+        Row(Modifier.fillMaxWidth().clearAndSetSemantics {}, Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.weight(1f).defaultMinSize(minHeight = 48.dp).clip(V.inner).background(c.text).padding(horizontal = 4.dp), Alignment.Center) {
+                T("Export GPX", 16, c.bg, FontWeight.SemiBold, align = TextAlign.Center)
+            }
+            Box(Modifier.defaultMinSize(minHeight = 48.dp).clip(V.inner).background(c.raised).padding(horizontal = 16.dp), Alignment.Center) {
+                T("HUD", 16, c.text, FontWeight.SemiBold, lines = 1)
             }
         }
     }
-    T(when (prefs.theme) {
-        "system" -> "Follows your phone, which is ${if (phoneDark) "dark" else "light"} right now."
-        "light" -> "Always light, whatever your phone does."
-        else -> "Always dark, whatever your phone does."
-    }, 16, V.c.text2, modifier = Modifier.padding(top = 12.dp, bottom = 18.dp))
-}
-/** A tiny Velox screen in the given colours. */
-private fun DrawScope.screen(p: Palette) {
-    drawRect(p.bg)
-    val u = size.width / 100
-    drawRoundRect(p.card, Offset(14 * u, 13 * u), Size(72 * u, 24 * u), androidx.compose.ui.geometry.CornerRadius(7 * u))
-    drawRoundRect(p.line, Offset(14 * u, 13 * u), Size(72 * u, 24 * u), androidx.compose.ui.geometry.CornerRadius(7 * u), Stroke(1f))
-    drawLine(p.text, Offset(24 * u, 25 * u), Offset(54 * u, 25 * u), 5 * u, StrokeCap.Round)
-    drawCircle(p.accent, 6 * u, Offset(27 * u, 51 * u))
-    drawLine(p.track, Offset(43 * u, 51 * u), Offset(80 * u, 51 * u), 5 * u, StrokeCap.Round)
 }
 
 @Composable
-private fun BackgroundCard() = Card {
+private fun GlowStrength() {
     val prefs = V.prefs
-    val dark = V.c.dark
-    CardTitle("Background")
-    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
-        for (key in listOf("black", "carbon", "ink")) {
-            val p = remember(dark, prefs.accent, prefs.hue, prefs.tone) { palette(prefs, dark, key) }
-            Preview(backgroundName(key, dark), prefs.background == key, Modifier.weight(1f), 1.5f, p.bg, { prefs.background = key }) { Canvas(Modifier.fillMaxSize()) { screen(p) } }
-        }
+    Scaled("Glow strength", "${prefs.glowStrength}%", listOf("100%")) {
+        FlatScale("Glow strength", prefs.glowStrength, 0, 100, 5, 12.dp, tickEvery = 5f, majorEvery = 25,
+            tickLabel = { when (it) { 0 -> "Soft"; 100 -> "Strong"; else -> null } },
+            state = "${prefs.glowStrength} percent", onChange = { prefs.glowStrength = it })
     }
-    Gap(18)
-}
-
-@Composable
-private fun GlowCard() = Card {
-    val prefs = V.prefs
-    SwitchLine("Glow", "Soft light behind the dial", prefs.glow) { prefs.glow = it }
-    if (prefs.glow) {
-        Rule()
-        CardTitle("Glow strength", "${prefs.glowStrength}%")
-        Slider("Glow strength", prefs.glowStrength, 0..100, step = 5, onChange = { prefs.glowStrength = it })
-        Gap(10)
-    }
-}
-
-@Composable
-private fun CornerCard() = Card {
-    val prefs = V.prefs
-    val c = V.c
-    Row(Modifier.fillMaxWidth().padding(top = 18.dp), Arrangement.SpaceBetween) {
-        Column {
-            Bold("Corner rounding", 19)
-            Row { T("${prefs.corner}", 52, weight = FontWeight.SemiBold, modifier = Modifier.alignByBaseline(), lines = 1); T("dp", 20, c.text3, modifier = Modifier.alignByBaseline().padding(start = 7.dp)) }
-        }
-        Canvas(Modifier.size(78.dp).padding(6.dp)) {
-            val r = (prefs.corner * 1.55f).dp.toPx().coerceAtMost(size.width * .95f)
-            drawLine(c.line, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx())
-            drawLine(c.line, Offset.Zero, Offset(0f, size.height), 1.dp.toPx())
-            val path = androidx.compose.ui.graphics.Path().apply { moveTo(0f, size.height); lineTo(0f, r); quadraticTo(0f, 0f, r, 0f); lineTo(size.width, 0f) }
-            drawPath(path, c.accent, style = Stroke(3.5.dp.toPx(), cap = StrokeCap.Round))
-        }
-    }
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.weight(1f).height(74.dp).clip(V.card).background(c.raised).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(38.dp).clip(CircleShape).background(c.accent))
-            Column(Modifier.padding(start = 14.dp), Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.size(92.dp, 8.dp).clip(CircleShape).background(c.text)); Box(Modifier.size(58.dp, 7.dp).clip(CircleShape).background(c.text3))
-            }
-        }
-        Box(Modifier.size(74.dp).clip(V.card).background(c.raised), Alignment.Center) { Box(Modifier.size(15.dp).clip(CircleShape).background(c.accent)) }
-    }
-    Slider("Corner rounding", prefs.corner, 0..40, Modifier.padding(top = 8.dp, bottom = 10.dp), onChange = { prefs.corner = it })
-}
-
-@Composable
-private fun FontCard() = Card {
-    val prefs = V.prefs
-    CardTitle("Font")
-    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
-        Preview("Velox", prefs.font == "velox", Modifier.weight(1f), 2.1f, onPick = { prefs.font = "velox" }) { T("Aa 120", 34, weight = FontWeight.SemiBold, family = BARLOW, lines = 1) }
-        Preview("System", prefs.font == "system", Modifier.weight(1f), 2.1f, onPick = { prefs.font = "system" }) { T("Aa 120", 28, weight = FontWeight.SemiBold, family = FontFamily.Default, lines = 1) }
-    }
-    Gap(18)
-}
-
-@Composable
-private fun RangeCard() = Card {
-    val prefs = V.prefs
-    val unit = prefs.unit
-    CardTitle("Dial range", unit.label)
-    Choice(listOf("full", "city", "bike").map { it to unit.marks(it).last().toString() }, prefs.range) { prefs.range = it }
-    T(when (prefs.range) { "city" -> "City driving"; "bike" -> "Cycling and running"; else -> "Road and motorway" }, 16, V.c.text2, modifier = Modifier.padding(top = 10.dp, bottom = 18.dp))
-}
-
-@Composable
-private fun StartCard() = Card {
-    val prefs = V.prefs
-    val c = V.c
-    CardTitle("Start control")
-    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
-        Preview("Ring", prefs.start == "ring", Modifier.weight(1f), 1.35f, onPick = { prefs.start = "ring" }) { Canvas(Modifier.size(46.dp)) { drawCircle(c.accent, style = Stroke(2.5.dp.toPx())) }; Bold("Start", 13) }
-        Preview("Pill", prefs.start == "pill", Modifier.weight(1f), 1.35f, onPick = { prefs.start = "pill" }) { Box(Modifier.size(66.dp, 32.dp).clip(CircleShape).background(c.accent), Alignment.Center) { Bold("Start", 14, c.onAccent) } }
-        Preview("Slide", prefs.start == "slide", Modifier.weight(1f), 1.35f, onPick = { prefs.start = "slide" }) {
-            Box(Modifier.size(72.dp, 32.dp).clip(CircleShape).background(c.raised).padding(4.dp)) { Box(Modifier.size(24.dp).clip(CircleShape).background(c.accent)) }
-        }
-    }
-    Gap(18)
-}
-
-@Composable
-private fun ShowCard() = Card {
-    val prefs = V.prefs
-    SwitchLine("Trip stats", "Distance, average, top speed, altitude", prefs.stats) { prefs.stats = it }
-    Rule()
-    SwitchLine("Compass", "Direction under the dial", prefs.compass) { prefs.compass = it }
-    Rule()
-    SwitchLine("Last trip", "On the drive screen", prefs.lastTrip) { prefs.lastTrip = it }
 }

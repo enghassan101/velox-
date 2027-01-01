@@ -376,7 +376,7 @@ Verify:
 - Builder: `python -m py_compile tests/android.py`; `grep -n "Search options" android/app/src/main/kotlin/com/hassanahmad/velox/Customize.kt` finds nothing.
 - Main session (run G): green.
 
-### [ ] T17: Customize rows, and the old controls go
+### [x] T17: Customize rows, and the old controls go
 Covers: M11, M6, M7, M12, A1
 Depends on: T16
 Files: `SRC/Customize.kt`, `SRC/Parts.kt`, `tests/android.py` (modify)

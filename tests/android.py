@@ -532,7 +532,7 @@ def suite_rules():
     durations = lambda n: n in (100, 150, 250, 300)
     grid = lambda n: n == 2 or n % 4 == 0
     wrong = []
-    for name in ("Settings.kt", "Controls.kt"):
+    for name in ("Settings.kt", "Controls.kt", "Customize.kt"):
         with open(SOURCES + name, encoding="utf-8") as file:
             # Comments and strings become blanks, so that line numbers stay
             code = re.sub(ignored, lambda m: re.sub(r"[^\n]", " ", m[0]), file.read())
@@ -695,7 +695,9 @@ def suite_looks():
         swipe(206, 760, 206, 160, 1200)
         time.sleep(1)
         shot(f"customize-{n}")
-    for label in ("Accent", "Theme", "Background", "Font", "Corner rounding", "Glow", "Dial range", "Start control", "Trip stats"):
+        if n == 3:  # two swipes from the top
+            assert wait_for("Last trip", True)[3] < 830, "Customize ends more than two swipes down"
+    for label in ("Accent", "Theme", "Background", "Font", "Corners", "Glow", "Dial up to", "Start", "Trip stats"):
         scroll_to(label)
     for _ in range(9):
         swipe(206, 250, 206, 780, 150)
