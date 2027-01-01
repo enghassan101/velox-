@@ -72,6 +72,20 @@ class TripMathTest {
         }
     }
 
+    @Test fun scaleSnaps() {
+        assertEquals(100, scaleValue(104f, 0, 240, 10))
+        assertEquals(110, scaleValue(106f, 0, 240, 10))
+        assertEquals(0, scaleValue(-9f, 0, 240, 10))
+        assertEquals(200, scaleValue(999f, 50, 200, 5))
+        assertEquals(50, scaleValue(52f, 50, 200, 5))
+        // 25 is not a whole number of steps from 0: it is a stop of its own
+        assertEquals(20, scaleValue(22f, 0, 25, 10))
+        assertEquals(25, scaleValue(23f, 0, 25, 10))
+        assertEquals(25, scaleValue(25f, 0, 25, 10))
+        assertEquals(20, scaleValue(21f, 0, 23, 10))
+        assertEquals(23, scaleValue(99f, 0, 23, 10))
+    }
+
     @Test fun helpers() {
         assertEquals(0.25, dialFraction(60.0, SpeedUnit.KMH.full), 1e-9)
         assertEquals(1.0, dialFraction(500.0, SpeedUnit.KMH.full), 1e-9)

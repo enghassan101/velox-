@@ -178,7 +178,7 @@ Verify:
 - Builder: `grep -c "Role.RadioButton" android/app/src/main/kotlin/com/hassanahmad/velox/Controls.kt` is at least 1.
 - Main session (run C): `package` green including lint.
 
-### [ ] T6: The flat scale
+### [x] T6: The flat scale
 Covers: A1, A2, M7, M9
 Depends on: T5
 Files: `SRC/Controls.kt`, `SRC/TripMath.kt`, `android/app/src/test/kotlin/com/hassanahmad/velox/TripMathTest.kt` (modify)

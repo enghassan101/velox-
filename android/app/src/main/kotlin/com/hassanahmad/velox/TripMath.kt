@@ -8,6 +8,7 @@ import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -30,6 +31,13 @@ enum class SpeedUnit(
     fun over(ms: Double, limit: Double) = limit > 0 && (ms * perMs).roundToLong() > (limit * perMs).roundToLong()
     fun distance(km: Double): String { val d = km * perKm; return String.format(Locale.US, if (d < 100) "%.2f" else "%.1f", d) }
     companion object { fun of(key: String) = entries.firstOrNull { it.key == key } ?: KMH }
+}
+
+/** The nearest stop of a scale: [min] plus whole steps, and [max] itself, so the top is reachable when the step does not divide the range. */
+fun scaleValue(raw: Float, min: Int, max: Int, step: Int): Int {
+    val r = raw.coerceIn(min.toFloat(), max.toFloat())
+    val on = (min + ((r - min) / step).roundToInt() * step).coerceAtMost(max)
+    return if (max - r < abs(on - r)) max else on
 }
 
 private fun steps(top: Int, by: Int) = (0..top step by).toList()
