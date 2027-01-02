@@ -295,6 +295,11 @@ def suite_drive():
     time.sleep(3)
     # A page over the dial takes the touch: nothing starts from the empty Trips page
     x, y = centre(wait_for("Start", True))
+    # While the opening plays, Start cannot be seen yet: a touch there only finishes the opening
+    adb("shell", "am", "force-stop", package)
+    adb("shell", f"am start -W -n {package}/com.hassanahmad.velox.MainActivity; input tap {x} {y}")
+    time.sleep(3)
+    assert not recording(), "A touch during the opening started a trip"
     tap("Trips", True)
     time.sleep(1)
     press(x, y)
@@ -431,6 +436,13 @@ def suite_drive():
     tap("Trips", True)
     time.sleep(1)
     shot("9-trips")
+    # A double tap opens one page, so one back is back at the list
+    x, y = centre(wait_for("M · "))
+    adb("shell", f"input tap {x} {y}; input tap {x} {y}")
+    wait_for("Total")
+    back()
+    wait_for("1 trip ·")
+    assert not any("Tap to rename" in v for v, _ in nodes()), "A double tap on a trip leaves a page open after one back"
     tap("M · ")  # the time in the row, "11:21 AM · 1 min"
     left, top, right, bottom = wait_for("Tap to rename")
     press(right - 10, (top + bottom) // 2)
@@ -441,6 +453,7 @@ def suite_drive():
     adb("shell", "am", "force-stop", package)
     launch()
     wait_for("X9")
+    time.sleep(3)  # the opening takes the first touch
 
     # A trip cut short by the app being killed is saved on the next launch
     record(12, 19)

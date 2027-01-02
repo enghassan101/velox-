@@ -2,16 +2,14 @@ package com.hassanahmad.velox
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,7 +17,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -61,6 +58,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
@@ -104,6 +102,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -201,39 +200,49 @@ fun VeloxApp(ui: Ui, activity: MainActivity, sky: Sky) {
         val slide = way[0]
         val position = animateFloatAsState(slide.goal, pageSpring(.001f))
         here[0] = position
-        TabPages(slide, position, wide) { tab, seen ->
-            when (tab) {
-                // Drive stays composed below every other screen: a screen reader must not reach it there.
-                // While another tab hides it, its own animations stand still
-                0 -> CompositionLocalProvider(LocalStill provides (LocalStill.current || !seen)) {
-                    Box(Modifier.fillMaxSize().padding(PaddingValues(left, top, right + rail, foot)).then(if (covered) Modifier.clearAndSetSemantics {} else Modifier)) { Drive(ui.motion, act) }
-                }
-                1 -> Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures {} }.nestedScroll(hide)) { Trips(trips, page, ui::open) }
-                else -> Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures {} }.nestedScroll(hide)) {
-                    // Drawn anew when the app comes back: permissions may have changed in the phone's settings
-                    key(ui.returns) { Settings(settings, page, activity, { haptics.open(); ui.customize = true }, { haptics.open(); ui.sheet = "pill" }) }
+        // 0 closed, 1 open
+        val customAt = rememberPosition(ui.customize)
+        val tripAt = rememberPosition(ui.trip != null)
+        val sheetAt = rememberPosition(ui.sheet.isNotEmpty())
+        val room = maxWidth
+        // The tabs and the nav move and darken as one page under Customize and the trip page
+        Box(Modifier.fillMaxSize().stacked({ 1f }) { max(customAt.value, tripAt.value).coerceIn(0f, 1f) }) {
+            TabPages(slide, position, wide) { tab, seen ->
+                when (tab) {
+                    // Drive stays composed below every other screen: a screen reader must not reach it there.
+                    // While another tab hides it, its own animations stand still
+                    0 -> CompositionLocalProvider(LocalStill provides (LocalStill.current || !seen)) {
+                        Box(Modifier.fillMaxSize().padding(PaddingValues(left, top, right + rail, foot)).then(if (covered) Modifier.clearAndSetSemantics {} else Modifier)) { Drive(ui.motion, act) }
+                        SkipOpening(ui.motion)
+                    }
+                    1 -> Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures {} }.nestedScroll(hide)) { Trips(trips, page, ui::open) }
+                    else -> Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures {} }.nestedScroll(hide)) {
+                        // Drawn anew when the app comes back: permissions may have changed in the phone's settings
+                        key(ui.returns) { Settings(settings, page, activity, { haptics.open(); ui.customize = true }, { haptics.open(); ui.sheet = "pill" }) }
+                    }
                 }
             }
+            val fade = ui.motion
+            Nav(ui.tab, wide, bar || ui.tab == "drive", if (wide) right - 20.dp else lift, room, Modifier.align(if (wide) Alignment.CenterEnd else Alignment.BottomCenter), { part(fade.intro, .4f, 1f) }, !covered) {
+                if (it != ui.tab) { haptics.select(); ui.tab = it }
+            }
+            if (ui.customize || ui.trip != null) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures {} })
         }
-        val fade = ui.motion
-        Nav(ui.tab, wide, bar || ui.tab == "drive", if (wide) right - 20.dp else lift, maxWidth, Modifier.align(if (wide) Alignment.CenterEnd else Alignment.BottomCenter), { part(fade.intro, .4f, 1f) }, !covered) {
-            if (it != ui.tab) { haptics.select(); ui.tab = it }
-        }
-        Side(ui.customize) { Customize(detail) { ui.back() } }
+        Side(ui.customize, customAt, ui.trip != null, { tripAt.value.coerceIn(0f, 1f) }) { Customize(detail) { ui.back() } }
         val trip = remember { mutableStateOf<TripMeta?>(null) }
         ui.trip?.let { trip.value = it } // kept while it slides out
-        Side(ui.trip != null) { trip.value?.let { key(it.id) { TripPage(it, detail, activity::export) { ui.back() } } } }
+        Side(ui.trip != null, tripAt, false, { 0f }) { trip.value?.let { key(it.id) { TripPage(it, detail, activity::export) { ui.back() } } } }
 
         val sheet = remember { mutableStateOf("") }
         if (ui.sheet.isNotEmpty()) sheet.value = ui.sheet
-        Sheet(ui.sheet.isNotEmpty(), bottom, { ui.back() }) {
+        Sheet(ui.sheet.isNotEmpty(), sheetAt, bottom, { ui.back() }) {
             if (sheet.value == "gps") GpsSheet(activity, sky, { activity.precise }) { ui.sheet = ""; activity.start() }
             else {
                 LaunchedEffect(ui.returns) { if (activity.pinState("float") == "ok") ui.sheet = "" }
                 PillSheet(activity)
             }
         }
-        AnimatedVisibility(ui.hud, enter = fadeIn(soft()), exit = fadeOut(soft())) { Hud(ui.motion) { ui.back() } }
+        AnimatedVisibility(ui.hud, enter = fadeIn(soft(150)), exit = fadeOut(soft(150))) { Hud(ui.motion) { ui.back() } }
     }
 }
 
@@ -303,26 +312,63 @@ private fun TabPages(slide: TabSlide, position: State<Float>, upright: Boolean, 
         }
     }
 }
-/** Details slide in over everything, and no touch falls through them. */
+/**
+ * How far a page or sheet is open. Turned around, it keeps its speed: the movement before runs in a scope of its own,
+ * so it is still going when the next one takes over.
+ */
 @Composable
-private fun Side(on: Boolean, content: @Composable () -> Unit) =
-    AnimatedVisibility(on, enter = slideInHorizontally(soft(420)) { it }, exit = slideOutHorizontally(soft(360)) { it }) { Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures {} }) { content() } }
+private fun rememberPosition(open: Boolean): Animatable<Float, AnimationVector1D> {
+    val at = remember { Animatable(if (open) 1f else 0f) }
+    val scope = rememberCoroutineScope()
+    val spec = pageSpring<Float>(.001f)
+    LaunchedEffect(open) { scope.launch { at.animateTo(if (open) 1f else 0f, spec) } }
+    return at
+}
+
+/** A page comes in from the right. [at] says how far it is in, [over] how far the page above it is. */
+private fun Modifier.stacked(at: () -> Float, over: () -> Float) = layout { item, space ->
+    val placed = item.measure(space)
+    layout(placed.width, placed.height) { placed.placeWithLayer(((1 - at() - over() / 4) * placed.width).roundToInt(), 0) }
+}.drawWithContent {
+    drawContent()
+    drawRect(Color.Black, alpha = .32f * over())
+}
+
+/** A page over the tabs, and no touch falls through it. While it closes it takes none either and is not read out. */
+@Composable
+private fun Side(on: Boolean, at: Animatable<Float, AnimationVector1D>, covered: Boolean, over: () -> Float, content: @Composable () -> Unit) {
+    val there by remember(at) { derivedStateOf { at.value > 0f } }
+    if (!on && !there) return
+    Box(Modifier.fillMaxSize().stacked({ at.value.coerceIn(0f, 1f) }, over).pointerInput(Unit) { detectTapGestures {} }.then(if (on) Modifier else Modifier.clearAndSetSemantics {})) {
+        content()
+        if (!on || covered) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures {} })
+    }
+}
 
 @Composable
-private fun BoxScope.Sheet(on: Boolean, bottom: Dp, close: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+private fun Sheet(on: Boolean, at: Animatable<Float, AnimationVector1D>, bottom: Dp, close: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val there by remember(at) { derivedStateOf { at.value > 0f } }
+    if (!on && !there) return
     val c = V.c
-    AnimatedVisibility(on, enter = fadeIn(soft()), exit = fadeOut(soft())) {
-        Box(Modifier.fillMaxSize().background(if (c.dark) Color(0xB8000000) else Color(0x570C0C0B)).clickable(remember { MutableInteractionSource() }, null, onClick = close).clearAndSetSemantics {})
-    }
-    AnimatedVisibility(on, Modifier.align(Alignment.BottomCenter), enter = slideInVertically(soft(420)) { it }, exit = slideOutVertically(soft(320)) { it }) {
-        var pull by remember { mutableFloatStateOf(0f) }
-        val shape = RoundedCornerShape(topStart = V.corner + 4.dp, topEnd = V.corner + 4.dp)
-        Column(Modifier.offset { IntOffset(0, pull.roundToInt()) }.widthIn(max = 500.dp).fillMaxWidth().heightIn(max = (LocalConfiguration.current.screenHeightDp * .9f * 100 / V.prefs.scale).dp).clip(shape).background(c.card).border(1.dp, c.line, shape)) {
-            // Pull the top down to close
-            Box(Modifier.fillMaxWidth().height(30.dp).pointerInput(Unit) {
-                detectVerticalDragGestures(onDragEnd = { if (pull > 60.dp.toPx()) close() else pull = 0f }, onDragCancel = { pull = 0f }) { p, d -> p.consume(); pull = (pull + d).coerceAtLeast(0f) }
-            }, Alignment.Center) { Box(Modifier.size(38.dp, 4.dp).clip(CircleShape).background(c.track)) }
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 22.dp, end = 22.dp, bottom = bottom + 22.dp), content = content)
+    var pull by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(on) { if (on) pull = 0f }
+    Box(Modifier.fillMaxSize()) {
+        val outside = remember { MutableInteractionSource() }
+        Box(Modifier.fillMaxSize().fadeBy { at.value.coerceIn(0f, 1f) }.background(if (c.dark) Color(0xB8000000) else Color(0x570C0C0B))
+            .then(if (on) Modifier.clickable(outside, null, onClick = close) else Modifier).clearAndSetSemantics {})
+        Box(Modifier.align(Alignment.BottomCenter).layout { item, space ->
+            val placed = item.measure(space)
+            layout(placed.width, placed.height) { placed.placeWithLayer(0, ((1 - at.value.coerceIn(0f, 1f)) * placed.height).roundToInt()) }
+        }.then(if (on) Modifier else Modifier.clearAndSetSemantics {})) {
+            val shape = RoundedCornerShape(topStart = V.corner + 4.dp, topEnd = V.corner + 4.dp)
+            Column(Modifier.offset { IntOffset(0, pull.roundToInt()) }.widthIn(max = 500.dp).fillMaxWidth().heightIn(max = (LocalConfiguration.current.screenHeightDp * .9f * 100 / V.prefs.scale).dp).clip(shape).background(c.card).border(1.dp, c.line, shape)) {
+                // Pull the top down to close
+                Box(Modifier.fillMaxWidth().height(30.dp).pointerInput(Unit) {
+                    detectVerticalDragGestures(onDragEnd = { if (pull > 60.dp.toPx()) close() else pull = 0f }, onDragCancel = { pull = 0f }) { p, d -> p.consume(); pull = (pull + d).coerceAtLeast(0f) }
+                }, Alignment.Center) { Box(Modifier.size(38.dp, 4.dp).clip(CircleShape).background(c.track)) }
+                Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 22.dp, end = 22.dp, bottom = bottom + 22.dp), content = content)
+            }
+            if (!on) Box(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures {} })
         }
     }
 }
@@ -337,7 +383,7 @@ private val TABS = listOf(Triple("drive", "Drive", Glyphs.gauge), Triple("trips"
 @Composable
 private fun Nav(tab: String, wide: Boolean, shown: Boolean, inset: Dp, room: Dp, modifier: Modifier, intro: () -> Float, usable: Boolean, pick: (String) -> Unit) {
     val c = V.c
-    val away by animateFloatAsState(if (shown) 0f else 1f, soft(320))
+    val away by animateFloatAsState(if (shown) 0f else 1f, pageSpring(.001f))
     // The edges, counted in tabs. Only layout and drawing read them
     val at = TABS.indexOfFirst { it.first == tab }
     val way = remember { intArrayOf(at, at) } // from and to

@@ -135,7 +135,7 @@ fun Drive(motion: DialMotion, act: DriveActions) {
         var steady = 0
         val until = System.nanoTime() + 1_200_000_000
         while (steady < 5 && System.nanoTime() < until) withFrameNanos { steady = if (it - last < 30_000_000) steady + 1 else 0; last = it }
-        animate(1100) { motion.intro = it }
+        animate(1100) { if (motion.intro < 1f) motion.intro = it } // a touch may have finished it
     }
     LaunchedEffect(tracking) {
         val to = if (tracking) 1f else 0f
@@ -168,6 +168,13 @@ fun Drive(motion: DialMotion, act: DriveActions) {
             Notes()
         }
     }
+}
+
+/** A touch during the opening finishes it and does nothing else. A screen reader's action is no touch and passes. */
+@Composable
+fun SkipOpening(motion: DialMotion) {
+    val opening by remember(motion) { derivedStateOf { motion.intro < 1f } }
+    if (opening) Box(Modifier.fillMaxSize().pointerInput(motion) { awaitEachGesture { awaitFirstDown().consume(); motion.intro = 1f } })
 }
 
 @Composable

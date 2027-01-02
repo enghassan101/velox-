@@ -418,7 +418,7 @@ Verify:
 - Builder: `python -m py_compile tests/android.py`.
 - Main session (run H): green. Owner [Ph]: no dial between tabs; the list keeps its place after a delete and after turning the phone.
 
-### [ ] T19: Motion can be interrupted and never hides a working control
+### [x] T19: Motion can be interrupted and never hides a working control
 Covers: M3
 Depends on: T18
 Files: `SRC/Ui.kt`, `SRC/Drive.kt`, `tests/android.py` (modify)
