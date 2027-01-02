@@ -390,6 +390,16 @@ def suite_drive():
     wait_for("Update rate")
     time.sleep(2)
     shot("4-gps")
+    # The sheet drags from its middle too: a short, slow pull comes back, a quick long one closes it
+    x, y = centre(wait_for("Update rate", True))
+    swipe(x, y, x, y + 60, 500)
+    time.sleep(1)
+    assert visible("Update rate"), "A short pull closes the sheet"
+    swipe(x, y, x, y + 400, 200)
+    time.sleep(1)
+    assert not visible("Update rate"), "A quick pull from the middle of the sheet does not close it"
+    tap("GPS ±")
+    wait_for("Update rate")
     back()
 
     # HUD turns the screen sideways; back returns to the dial

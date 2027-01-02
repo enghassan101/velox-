@@ -440,7 +440,7 @@ Verify:
 - Builder: `grep -n "PredictiveBackHandler" android/app/src/main/kotlin/com/hassanahmad/velox/Ui.kt` finds the use.
 - Main session (run H): `drive` green. Owner [Ph]: the page follows, cancel returns, button navigation unchanged.
 
-### [ ] T21: Sheets follow the finger
+### [x] T21: Sheets follow the finger
 Covers: A4, A1
 Depends on: T20
 Files: `SRC/Ui.kt`, `tests/android.py` (modify)

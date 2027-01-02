@@ -14,9 +14,14 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -55,7 +60,6 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -77,10 +81,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
@@ -98,11 +104,13 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.abs
@@ -381,28 +389,106 @@ private fun Side(on: Boolean, at: Animatable<Float, AnimationVector1D>, covered:
     }
 }
 
+/**
+ * A finger on the sheet. It moves the sheet's one position, and at release says where that goes. As the content's
+ * scroll parent: content first on the way down, the sheet first on the way back up.
+ */
+private class Finger(private val at: Animatable<Float, AnimationVector1D>, private val scope: CoroutineScope) : NestedScrollConnection {
+    var on = true
+    var height = 0
+    var fast = 0f // pixels a second that close it
+    var close = {}
+    var home: FiniteAnimationSpec<Float> = snap()
+    var away: FiniteAnimationSpec<Float> = snap()
+    private var held: Float? = null // where the finger has the sheet
+    private var caught = false // stopped in mid movement and not moved since
+
+    fun touch() {
+        held = null
+        caught = on && at.isRunning
+        if (caught) scope.launch { at.stop() }
+    }
+    fun lift() { if (caught && on) scope.launch { at.animateTo(1f, home) } }
+    /** Takes the sheet [dy] pixels down, and says how much of that it used. */
+    fun move(dy: Float): Float {
+        if (!on || height == 0) return 0f
+        val from = held ?: at.value.coerceIn(0f, 1f)
+        val to = (from - dy / height).coerceIn(0f, 1f)
+        if (to == from) return 0f
+        held = to
+        caught = false
+        scope.launch { at.snapTo(to) }
+        return (from - to) * height
+    }
+    /** The finger left at [speed] pixels a second, downward. True when it left the sheet pulled down. */
+    fun release(speed: Float): Boolean {
+        val left = held ?: return false
+        held = null
+        if (!on || left >= 1f) return false
+        val shut = 1 - left > 1f / 3 || speed > fast
+        scope.launch { at.animateTo(if (shut) 0f else 1f, if (shut) away else home, -speed / height) }
+        if (shut) close()
+        return true
+    }
+
+    // A fling of the content is a side effect, and never moves the sheet
+    override fun onPreScroll(available: Offset, source: NestedScrollSource) =
+        if (source == NestedScrollSource.UserInput && available.y < 0) Offset(0f, move(available.y)) else Offset.Zero
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource) =
+        if (source == NestedScrollSource.UserInput && available.y > 0) Offset(0f, move(available.y)) else Offset.Zero
+    override suspend fun onPreFling(available: Velocity) = if (release(available.y)) available else Velocity.Zero
+}
+
 @Composable
 private fun Sheet(on: Boolean, at: Animatable<Float, AnimationVector1D>, bottom: Dp, close: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val there by remember(at) { derivedStateOf { at.value > 0f } }
     if (!on && !there) return
     val c = V.c
-    var pull by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(on) { if (on) pull = 0f }
+    val scope = rememberCoroutineScope()
+    val finger = remember(at) { Finger(at, scope) }
+    finger.on = on
+    finger.close = close
+    finger.fast = with(LocalDensity.current) { 800.dp.toPx() }
+    finger.home = settleSpring(.001f)
+    finger.away = pageSpring(.001f)
+    // A closing sheet still covers the page until its scrim is all but gone
+    val solid by remember(at) { derivedStateOf { at.value > .05f } }
     Box(Modifier.fillMaxSize()) {
         val outside = remember { MutableInteractionSource() }
         Box(Modifier.fillMaxSize().fadeBy { at.value.coerceIn(0f, 1f) }.background(if (c.dark) Color(0xB8000000) else Color(0x570C0C0B))
-            .then(if (on) Modifier.clickable(outside, null, onClick = close) else Modifier).clearAndSetSemantics {})
+            .then(if (on) Modifier.clickable(outside, null, onClick = close) else if (solid) Modifier.pointerInput(Unit) { detectTapGestures {} } else Modifier).clearAndSetSemantics {})
         Box(Modifier.align(Alignment.BottomCenter).layout { item, space ->
             val placed = item.measure(space)
+            finger.height = placed.height
             layout(placed.width, placed.height) { placed.placeWithLayer(0, ((1 - at.value.coerceIn(0f, 1f)) * placed.height).roundToInt()) }
-        }.then(if (on) Modifier else Modifier.clearAndSetSemantics {})) {
+        }.then(if (on) Modifier else Modifier.clearAndSetSemantics {})
+            // Sees every finger first: one that lands on a moving sheet stops it there
+            .pointerInput(finger) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    finger.touch()
+                    while (awaitPointerEvent(PointerEventPass.Final).changes.any { it.pressed }) {}
+                    finger.lift()
+                }
+            }
+            // For the handle and whatever the content does not take for its scroll
+            .draggable(rememberDraggableState { finger.move(it) }, Orientation.Vertical, onDragStopped = { finger.release(it) })) {
             val shape = RoundedCornerShape(topStart = V.corner + 4.dp, topEnd = V.corner + 4.dp)
-            Column(Modifier.offset { IntOffset(0, pull.roundToInt()) }.widthIn(max = 500.dp).fillMaxWidth().heightIn(max = (LocalConfiguration.current.screenHeightDp * .9f * 100 / V.prefs.scale).dp).clip(shape).background(c.card).border(1.dp, c.line, shape)) {
-                // Pull the top down to close
-                Box(Modifier.fillMaxWidth().height(30.dp).pointerInput(Unit) {
-                    detectVerticalDragGestures(onDragEnd = { if (pull > 60.dp.toPx()) close() else pull = 0f }, onDragCancel = { pull = 0f }) { p, d -> p.consume(); pull = (pull + d).coerceAtLeast(0f) }
-                }, Alignment.Center) { Box(Modifier.size(38.dp, 4.dp).clip(CircleShape).background(c.track)) }
-                Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 22.dp, end = 22.dp, bottom = bottom + 22.dp), content = content)
+            val grip = remember { MutableInteractionSource() }
+            val held by pressed(grip)
+            Column(Modifier.widthIn(max = 500.dp).fillMaxWidth().heightIn(max = (LocalConfiguration.current.screenHeightDp * .9f * 100 / V.prefs.scale).dp).clip(shape).background(c.card).border(1.dp, c.line, shape)) {
+                Box(Modifier.fillMaxWidth().height(30.dp), Alignment.Center) { Box(Modifier.size(38.dp, 4.dp).clip(CircleShape).drawBehind { drawRect(lerp(c.track, c.text3, held.coerceIn(0f, 1f))) }) }
+                Column(Modifier.nestedScroll(finger).verticalScroll(rememberScrollState()).padding(start = 22.dp, end = 22.dp, bottom = bottom + 22.dp), content = content)
+            }
+            // The handle's touch area lies over the top of the content, so it moves the sheet however far that is scrolled
+            Box(Modifier.matchParentSize()) {
+                Box(Modifier.fillMaxWidth().height(maxOf(48f, 4800f / V.prefs.scale).dp).pointerInput(Unit) {
+                    awaitEachGesture {
+                        val touch = PressInteraction.Press(awaitFirstDown(requireUnconsumed = false).position)
+                        grip.tryEmit(touch)
+                        try { while (awaitPointerEvent().changes.any { it.pressed }) {} } finally { grip.tryEmit(PressInteraction.Release(touch)) }
+                    }
+                })
             }
             if (!on) Box(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures {} })
         }
