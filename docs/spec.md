@@ -110,7 +110,7 @@ A5, A6 and L1 to L3 apply to every slice. A published slice also updates the REA
 
 **A8. A logo that belongs to Velox.** Reason: two slanted bars forming a V could belong to any product. An orange needle on a dial is ruled out: another open source speedometer uses it. Approved on 2027-01-01: option A in `docs/design/4-logo.png`, a V whose right stroke is a tapering needle in the accent. Proof: [P].
 - Given the approved mark, When shown at 36 dp, on a launcher, in one colour and on light and dark, Then it is still recognised.
-- Given the new mark, When a build is made, Then launcher icon, themed icon, header, start screen with Pill or Slide, store icon and README show the same one. The launch screen stays without a logo and the notification keeps its trip icon.
+- Given the new mark, When a build is made, Then launcher icon, themed icon, header, start screen with Pill or Slide, store icon and README show the same one. The notification icon shows it too: it turned out to be the old mark. The launch screen stays without a logo.
 
 **A9. Ready for Orion Store.** Reason: the owner wants to list the app there later. Checked on 2027-01-01 in Orion's own repositories: it lists open source apps, downloads the APK from GitHub Releases, and a person reviews each entry, including that the submitter owns the repository. Proof: a filled draft, checked against Orion's guide.
 - Given a release, When the entry is prepared, Then name, description, category, package name, icon and screenshots are complete, and every picture is a direct link to an image file.

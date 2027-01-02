@@ -385,7 +385,7 @@ On the 108 x 108 adaptive canvas (the 100-unit drawing scaled by 0.70 about the 
 - **In app** (`Mark` in `Parts.kt`): on the 100-unit field, left `M14 22H33L47.6 64L42.4 79H40Z`, needle `M83.7 22H86L57.5 79H46.5Z`. The bounds x 14 to 86, y 22 to 79 fill the requested width, centred vertically. Left `V.c.text`, needle `V.c.accent`.
 - **One colour** (`mark_mono.xml`, themed icon): the two 108 paths in a single colour. The gap between them keeps both strokes readable.
 - **Store and README:** the launcher art cropped to the central 72 x 72, exported at 512 x 512.
-- Used on launcher, themed icon, header, start screen with Pill or Slide, store and README. No logo on the launch screen; the notification keeps its trip icon.
+- Used on launcher, themed icon, header, start screen with Pill or Slide, store and README. Also the notification icon. No logo on the launch screen.
 - Wordmark: "VELOX" in Bebas with .06em spacing, as now.
 
 ## Do not build

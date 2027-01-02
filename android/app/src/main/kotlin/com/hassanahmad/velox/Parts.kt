@@ -147,12 +147,12 @@ fun Ico(glyph: Glyph, size: Dp = 22.dp, tint: Color = V.c.text, modifier: Modifi
 /** The V of the logo: its right arm is the needle. */
 @Composable
 fun Mark(size: Dp, modifier: Modifier = Modifier) {
-    val left = remember { PathParser().parsePathString("M30 38H40.8L53.23 66.9L49.2 78H47.2Z").toPath() }
-    val right = remember { PathParser().parsePathString("M69.2 30H80L58.5 78H51.8Z").toPath() }
+    val left = remember { PathParser().parsePathString("M14 22H33L47.6 64L42.4 79H40Z").toPath() }
+    val right = remember { PathParser().parsePathString("M83.7 22H86L57.5 79H46.5Z").toPath() }
     val c = V.c
     Canvas(modifier.size(size)) {
-        scale(this.size.width / 50f, Offset.Zero) {
-            drawContext.transform.translate(-30f, -29f)
+        scale(this.size.width / 72f, Offset.Zero) {
+            drawContext.transform.translate(-14f, -14.5f)
             drawPath(left, c.text)
             drawPath(right, c.accent)
         }

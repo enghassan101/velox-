@@ -28,7 +28,7 @@ This changes the spec's slice order: navigation and motion (slice 5) move after 
 Settled by the main session on 2027-01-01: 1 by a wording rule now in the spec, 2 to 5 as this plan proposes.
 
 1. **"All crawling" cannot happen.** A7 says crawling is under half of the trip's own median moving speed. At least half of the moving time is then at or above the median, so a trip that is slow throughout reads "Flowing". So when nothing crawled, the first column and the spoken text say "Moving" in place of "Flowing" (spec A7).
-2. **"Stretches under 20 s join their neighbour, except stops"** does not say what a short movement between two stops joins. This plan never counts movement as standing: a short moving stretch joins a moving neighbour only, and otherwise stays.
+2. **"Stretches under 20 s join their neighbour, except stops"** does not say what a short movement between two stops joins. This plan does not count movement as standing: a short moving stretch joins a moving neighbour only, and otherwise stays. The one exception is GPS drift inside a stop, as defined in T9.
 3. **"No signal" and the 20 s rule.** This plan never merges a No signal stretch, because A7 says that time is called No signal.
 4. **M4 against the "No signal 2 min" line.** The line is known only after loading. This plan reserves its height always, so trips without it have 24 dp of space there.
 5. **Spoken labels.** Design names each scale by its title, so "Scale in percent" becomes "Everything". L2 asks to keep labels. This plan follows the design.
@@ -252,14 +252,14 @@ How points are stored (same in `Trip.add` and in 4.2's `index.html`): a point is
 
 Constants: stop minimum 5 s, merge under 20 s, gap 10 s, moved 50 m, still below 0.5 m/s (the app's own zero threshold).
 
-Algorithm. Fewer than two points: no stretches. `end = max(totalSeconds, last.t)`. For each pair a, b with `dt = b.t - a.t` and `d` = `haversine` in metres, the first match wins:
+Algorithm (three rules corrected on 2027-01-02, after trying it on recorded and made-up trips). Fewer than two points: no stretches. `end = totalSeconds`, and point times past it count as `end`, so the parts always add up to the "Total" shown. For each pair a, b with `dt = b.t - a.t` and `d` = `haversine` in metres, the first match wins:
 1. `dt > 10 && d > 50`: NO_SIGNAL.
-2. `a.v == 0`: still.
+2. `a.v == 0`: still. But with poor accuracy `Trip.add` stores slow movement as speed 0. So split each run of such pairs where rule 3 would call a pair still. A part in which any point gets more than 50 m from where the part began has moved: its pairs go on to rule 4 with `s = d / dt`. The rest is still.
 3. `dt > 10 && d / dt < 0.5`: still.
 4. Otherwise moving, speed `s = if (dt > 10) d / dt else (a.v + b.v) / 2`.
 
 Head (0 to first.t): if over 10 s, NO_SIGNAL; else it belongs to the first pair's stretch. Tail (last.t to end): if `last.v == 0`, still; else if over 10 s, NO_SIGNAL; else it extends the last stretch. Then:
-1. Join neighbouring pieces of the same type. Still runs of 5 s or more are STOPPED; shorter ones are moving at speed 0.
+1. Join neighbouring pieces of the same type. A moving piece under 5 s is GPS drift, and counts as still, if all of this holds: the still pieces on both sides last 5 s or more each, it ends within 5 m of the last still point before it, and the stop it joins stays within 15 m of where that stop began. Still runs of 5 s or more are STOPPED; shorter ones are moving at speed 0.
 2. Median moving speed, weighted by time over the pairs from rule 4: the lowest s at which the time at or below it reaches half.
 3. Moving pieces: CRAWLING if `s < median / 2`, else FLOWING. Join equal neighbours.
 4. While a FLOWING or CRAWLING stretch under 20 s has a FLOWING or CRAWLING neighbour, take the shortest one, give it the kind of its longer such neighbour, and join. STOPPED and NO_SIGNAL never change.
@@ -325,7 +325,7 @@ Verify:
 - Builder: `python -m py_compile tests/android.py`; `python tests/android.py rules` exits 0.
 - Main session (run D): all green; `graph-held` shows the dot on the route. Owner, on test build 3, [Ph]: ticks while dragging, none while still, none with Haptics off; a tap on a stop marks both; real trips (also an imported one) read truthfully; TalkBack steps through stops.
 
-### [ ] T13: The needle logo in the app and on the launcher
+### [x] T13: The needle logo in the app and on the launcher
 Covers: A8
 Depends on: none
 Files: `SRC/Parts.kt`, `android/app/src/main/res/drawable/mark.xml`, `android/app/src/main/res/drawable/mark_mono.xml` (modify)
