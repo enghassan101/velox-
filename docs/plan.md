@@ -407,7 +407,7 @@ Verify:
 - Builder: `python tests/android.py rules` exits 0.
 - Main session (run H): all green. Owner [Ph]: controls give way and settle, nothing wobbles while being read; the frame figures stay within A5.
 
-### [ ] T18: Tabs change cleanly and keep their place
+### [x] T18: Tabs change cleanly and keep their place
 Covers: M2, M3
 Depends on: T23
 Files: `SRC/Ui.kt`, `SRC/Trips.kt`, `tests/android.py` (modify)

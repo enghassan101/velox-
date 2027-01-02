@@ -43,6 +43,7 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -50,7 +51,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -58,6 +62,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -78,6 +83,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -98,9 +104,11 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sign
 
 /** Which screens are open. Kept by the activity, so a turn of the phone changes nothing. */
 class Ui {
@@ -145,6 +153,9 @@ fun VeloxApp(ui: Ui, activity: MainActivity, sky: Sky) {
     LaunchedEffect(engine.tracking, prefs.wake, ui.hud) { activity.keepAwake(engine.tracking && prefs.wake || ui.hud) }
     LaunchedEffect(engine.tracking) { activity.pinChanged(); if (!engine.tracking) ui.hud = false }
     BackHandler { if (!ui.back()) activity.leave() }
+    // Kept here, so a tab is found as it was left
+    val settings = rememberScrollState()
+    val trips = rememberLazyListState()
     if (!ui.ready) { Box(Modifier.fillMaxSize().background(c.bg)); return }
     MoveNeedle(ui.motion)
     if (ui.small) { Small(ui.motion); return }
@@ -183,15 +194,25 @@ fun VeloxApp(ui: Ui, activity: MainActivity, sky: Sky) {
         val detail = PaddingValues(left + side, top, right + side, bottom + 28.dp)
 
         val covered = ui.trip != null || ui.customize || ui.sheet.isNotEmpty() || ui.hud
-        // Drive stays composed below every other screen: a screen reader must not reach it there
-        val hidden = covered || ui.tab != "drive"
-        Box(Modifier.fillMaxSize().padding(PaddingValues(left, top, right + rail, foot)).then(if (hidden) Modifier.clearAndSetSemantics {} else Modifier)) { Drive(ui.motion, act) }
-        Tab(ui.tab == "trips") { Box(Modifier.fillMaxSize().background(c.bg).pointerInput(Unit) { detectTapGestures {} }.nestedScroll(hide)) { Trips(page, ui::open) } }
-        Tab(ui.tab == "settings") {
-            val scroll = rememberScrollState()
-            Box(Modifier.fillMaxSize().background(c.bg).pointerInput(Unit) { detectTapGestures {} }.nestedScroll(hide)) {
-                // Drawn anew when the app comes back: permissions may have changed in the phone's settings
-                key(ui.returns) { Settings(scroll, page, activity, { haptics.open(); ui.customize = true }, { haptics.open(); ui.sheet = "pill" }) }
+        val at = TABS.indexOfFirst { it.first == ui.tab }
+        val way = remember { arrayOf(TabSlide.resting(at)) }
+        val here = remember { arrayOfNulls<State<Float>>(1) }
+        if (way[0].target != at) way[0] = way[0].to(at, Snapshot.withoutReadObservation { here[0]?.value } ?: way[0].goal)
+        val slide = way[0]
+        val position = animateFloatAsState(slide.goal, pageSpring(.001f))
+        here[0] = position
+        TabPages(slide, position, wide) { tab, seen ->
+            when (tab) {
+                // Drive stays composed below every other screen: a screen reader must not reach it there.
+                // While another tab hides it, its own animations stand still
+                0 -> CompositionLocalProvider(LocalStill provides (LocalStill.current || !seen)) {
+                    Box(Modifier.fillMaxSize().padding(PaddingValues(left, top, right + rail, foot)).then(if (covered) Modifier.clearAndSetSemantics {} else Modifier)) { Drive(ui.motion, act) }
+                }
+                1 -> Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures {} }.nestedScroll(hide)) { Trips(trips, page, ui::open) }
+                else -> Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures {} }.nestedScroll(hide)) {
+                    // Drawn anew when the app comes back: permissions may have changed in the phone's settings
+                    key(ui.returns) { Settings(settings, page, activity, { haptics.open(); ui.customize = true }, { haptics.open(); ui.sheet = "pill" }) }
+                }
             }
         }
         val fade = ui.motion
@@ -216,10 +237,72 @@ fun VeloxApp(ui: Ui, activity: MainActivity, sky: Sky) {
     }
 }
 
-/** Tabs swap with a short fade. */
+/**
+ * One movement between tabs. The position is counted in tabs and runs from [begin] to [end], or back to [begin]
+ * when turned around. [top] comes in over the others by the full width, they leave by a quarter and fade.
+ * [x] and [a] say where each page stood, in widths, and how clear it was when the movement began.
+ */
+private class TabSlide(val top: Int, private val under: Int, private val begin: Float, private val end: Float, val goal: Float,
+                       private val x: FloatArray, private val a: FloatArray, private val fromRest: Boolean) {
+    val target get() = if (goal == end) top else under
+    private fun done(p: Float) = ((p - begin) / (end - begin)).coerceIn(0f, 1f)
+    fun offset(i: Int, p: Float) = if (i == top) x[i] * (1 - done(p)) else x[i] - sign(end - begin) * done(p) / 4
+    fun alpha(i: Int, p: Float) = if (i == top) a[i] + (1 - a[i]) * done(p) else a[i] * (1 - done(p))
+    fun seen(i: Int, p: Float) = i == target || alpha(i, p) > .002f && abs(offset(i, p)) < .999f
+    fun height(i: Int) = if (i == top) 2f else if (i == under) 1f else 0f
+
+    /** The movement to another tab from where everything is now, at position [p]. */
+    fun to(tab: Int, p: Float): TabSlide {
+        val moving = abs(p - goal) > .01f
+        // Between two pages, back and forth is the same movement, run the other way
+        if (moving && fromRest && (tab == top || tab == under)) return TabSlide(top, under, begin, end, if (tab == top) end else begin, x, a, true)
+        val from = FloatArray(TABS.size)
+        val clear = FloatArray(TABS.size)
+        for (i in TABS.indices) if (seen(i, p)) { from[i] = offset(i, p); clear[i] = alpha(i, p) }
+        val side = if (tab > target) 1f else -1f
+        if (clear[tab] == 0f) { from[tab] = side; clear[tab] = 1f }
+        // A third tab in mid movement takes one more step, so there is always a way to go
+        val next = p + if (moving) side else (tab - target).toFloat()
+        return TabSlide(tab, if (!moving) target else if (tab == top) under else top, p, next, next, from, clear, !moving)
+    }
+
+    companion object {
+        fun resting(tab: Int) = TabSlide(tab, tab, tab - 1f, tab.toFloat(), tab.toFloat(), FloatArray(TABS.size), FloatArray(TABS.size), false)
+    }
+}
+
+/**
+ * The tabs side by side as in the nav, or one above the other as in the rail. Each page is opaque, so none shows
+ * through another. A page that is not seen is not drawn, and only the one arriving or at rest takes touches.
+ */
 @Composable
-private fun Tab(on: Boolean, content: @Composable () -> Unit) =
-    AnimatedVisibility(on, enter = fadeIn(soft(240)) + slideInVertically(soft(340)) { 36 }, exit = fadeOut(soft(180))) { content() }
+private fun TabPages(slide: TabSlide, position: State<Float>, upright: Boolean, page: @Composable (Int, Boolean) -> Unit) {
+    val c = V.c
+    Layout({
+        for (i in TABS.indices) {
+            val seen by remember(slide, i) { derivedStateOf { slide.seen(i, position.value) } }
+            val live = i == slide.target
+            Box(Modifier.background(c.bg)) {
+                // Drive is always composed, the others only while seen
+                if (i == 0 || seen) {
+                    Box(Modifier.fillMaxSize().graphicsLayer { alpha = slide.alpha(i, position.value) }.then(if (live) Modifier else Modifier.clearAndSetSemantics {})) { page(i, seen) }
+                    if (!live) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures {} })
+                }
+            }
+        }
+    }, Modifier.fillMaxSize()) { pages, space ->
+        val placed = pages.map { it.measure(space) }
+        layout(space.maxWidth, space.maxHeight) {
+            val p = position.value
+            placed.forEachIndexed { i, it ->
+                if (slide.seen(i, p)) {
+                    val by = slide.offset(i, p)
+                    it.placeRelativeWithLayer(if (upright) 0 else (by * it.width).roundToInt(), if (upright) (by * it.height).roundToInt() else 0, slide.height(i)) { clip = true }
+                }
+            }
+        }
+    }
+}
 /** Details slide in over everything, and no touch falls through them. */
 @Composable
 private fun Side(on: Boolean, content: @Composable () -> Unit) =

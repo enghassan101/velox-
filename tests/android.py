@@ -72,6 +72,8 @@ def press(x, y):
 def tap(label, exact=False):
     left, top, right, bottom = wait_for(label, exact)
     press((left + right) // 2, (top + bottom) // 2)
+    if label in ("Drive", "Trips", "Settings"):
+        time.sleep(1)  # a tab takes half a second to slide in
 
 
 def swipe(x1, y1, x2, y2, ms):
@@ -662,6 +664,29 @@ def suite_looks():
     assert 0 < share < .01, f"The accent covers {share:.2%} of light Settings"
     night(True)
     time.sleep(2)
+    # A tab is left as it was
+    swipe(206, 700, 206, 150, 900)
+    time.sleep(1)
+    if not visible("Reduce motion"):
+        swipe(206, 700, 206, 150, 900)
+        time.sleep(1)
+    top = wait_for("Reduce motion", True)[1]
+    back()
+    tap("Settings", True)
+    assert abs(wait_for("Reduce motion", True)[1] - top) <= 4, "Settings lost its place"
+    scroll_top()
+    # A page that is sliding out takes no touch. The slide is slowed down, so the tap lands well within it
+    row = centre(wait_for("Customize", True))[1]
+    x, y = centre(wait_for("Drive", True))
+    adb("shell", "settings", "put", "global", "animator_duration_scale", "10")
+    try:
+        time.sleep(1)
+        adb("shell", f"input tap {x} {y}; input tap 370 {row}")
+    finally:
+        adb("shell", "settings", "put", "global", "animator_duration_scale", "1")
+    time.sleep(2)
+    assert not visible("Accent"), "A tap reached Settings while it slid out"
+    tap("Settings", True)
     for n in (2, 3):
         swipe(206, 700, 206, 150, 900)
         time.sleep(1)

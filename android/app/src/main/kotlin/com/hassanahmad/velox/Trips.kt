@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -106,7 +107,7 @@ fun Heading(title: String, sub: String = "", modifier: Modifier = Modifier) = Co
 }
 
 @Composable
-fun Trips(padding: PaddingValues, open: (TripMeta) -> Unit) {
+fun Trips(scroll: LazyListState, padding: PaddingValues, open: (TripMeta) -> Unit) {
     val trips = V.engine.trips
     val unit = V.prefs.unit
     if (trips != null && trips.isEmpty()) {
@@ -116,7 +117,7 @@ fun Trips(padding: PaddingValues, open: (TripMeta) -> Unit) {
         return
     }
     val months = remember(trips) { trips.orEmpty().groupBy { dated(it.start, "MMMMyyyy") }.toList() }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
+    LazyColumn(Modifier.fillMaxSize(), scroll, padding) {
         item {
             val n = trips?.size ?: 0
             Heading("Trips", if (n == 0) "" else "$n ${if (n == 1) "trip" else "trips"} · ${unit.distance(trips!!.sumOf { it.dist })} ${unit.dist}")
