@@ -711,17 +711,22 @@ def suite_looks():
     tap("Settings", True)
     assert abs(wait_for("Reduce motion", True)[1] - top) <= 4, "Settings lost its place"
     scroll_top()
-    # A page that is sliding out takes no touch. The slide is slowed down, so the tap lands well within it
+    # A page that is sliding out takes no touch. The slide is slowed down to some seconds, so the second tap lands well
+    # within it, and half a second leaves even a slow emulator time to have taken the first one
     row = centre(wait_for("Customize", True))[1]
     x, y = centre(wait_for("Drive", True))
     adb("shell", "settings", "put", "global", "animator_duration_scale", "10")
     try:
         time.sleep(1)
-        adb("shell", f"input tap {x} {y}; input tap 370 {row}")
+        adb("shell", f"input tap {x} {y}; sleep 0.5; input tap 370 {row}")
     finally:
         adb("shell", "settings", "put", "global", "animator_duration_scale", "1")
     time.sleep(2)
-    assert not visible("Accent"), "A tap reached Settings while it slid out"
+    if visible("Accent"):
+        shot("slid-out-tap")
+        back()
+        assert visible("Start", "Last trip"), "The tap on the Drive tab was missed, so Settings never slid out"
+        raise AssertionError("A tap reached Settings while it slid out")
     tap("Settings", True)
     for n in (2, 3):
         swipe(206, 700, 206, 150, 900)
