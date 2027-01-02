@@ -2,6 +2,7 @@ package com.hassanahmad.velox
 
 import java.util.Calendar
 import java.util.Locale
+import java.util.TreeSet
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.ceil
@@ -206,3 +207,175 @@ fun scaleBar(pxPerM: Double, miles: Boolean): Pair<Double, String>? {
 }
 
 fun nearest(points: List<Pt>, t: Double) = points.minBy { abs(it.t - t) }
+
+enum class Kind { FLOWING, CRAWLING, STOPPED, NO_SIGNAL }
+/** In seconds from the start. */
+data class Stretch(val kind: Kind, val from: Double, val to: Double)
+data class Breakdown(val stretches: List<Stretch>) {
+    fun seconds(kind: Kind) = stretches.filter { it.kind == kind }.sumOf { it.to - it.from }
+    val stops get() = stretches.filter { it.kind == Kind.STOPPED }
+}
+
+private const val STOP_MS = 5000L
+private const val SHORT_MS = 20000L
+private const val GAP_MS = 10000L
+private const val MOVED_M = 50.0
+private const val DRIFT_M = 5.0
+private const val STAYED_M = 15.0
+private const val STILL_SPEED = 0.5 // m/s, under which Trip.add stores zero
+
+/** A stretch being worked out, in whole ms so that 5 s is exactly 5 s. */
+private class Span(var kind: Kind, val from: Long, var to: Long, val a: Int, var b: Int, var speed: Double = 0.0) {
+    var prev: Span? = null
+    var next: Span? = null
+    val moving get() = kind == Kind.FLOWING || kind == Kind.CRAWLING
+}
+
+/** Where the time of a trip went. A point is only stored on movement, so a long time between two is a stop or lost GPS. */
+fun breakdown(points: List<Pt>, totalSeconds: Double): Breakdown {
+    if (points.size < 2) return Breakdown(emptyList())
+    fun ms(s: Double) = Math.round(s * 1000)
+    val end = ms(totalSeconds)
+    val times = points.map { min(ms(it.t), end) }
+    fun metres(a: Pt, b: Pt) = haversine(a.lat, a.lon, b.lat, b.lon) * 1000
+    // Pair i runs from point i - 1 to point i
+    fun lost(i: Int) = times[i] - times[i - 1] > GAP_MS && metres(points[i - 1], points[i]) > MOVED_M
+
+    // With poor accuracy Trip.add stores slow movement as speed 0. Such a run that gets away from where it began was no stop.
+    fun slow(i: Int) = times[i] - times[i - 1] > GAP_MS && metres(points[i - 1], points[i]) / ((times[i] - times[i - 1]) / 1000.0) < STILL_SPEED
+    fun zero(i: Int) = points[i - 1].v == 0.0 && !lost(i) && !slow(i)
+    val travels = BooleanArray(points.size)
+    var r = 1
+    while (r < points.size) {
+        if (!zero(r)) { r++; continue }
+        var e = r
+        while (e + 1 < points.size && zero(e + 1)) e++
+        if ((r..e).any { metres(points[r - 1], points[it]) > MOVED_M }) travels.fill(true, r, e + 1)
+        r = e + 1
+    }
+
+    // One span for each moving pair, with its speed. Neighbouring still or lost pairs are one.
+    val spans = ArrayList<Span>()
+    fun add(kind: Kind, from: Long, to: Long, a: Int, b: Int, speed: Double = 0.0) {
+        if (to <= from) return
+        val last = spans.lastOrNull()
+        if (last != null && last.kind == kind && kind != Kind.FLOWING) { last.to = to; last.b = b }
+        else spans.add(Span(kind, from, to, a, b, speed))
+    }
+    val speeds = ArrayList<Pair<Double, Long>>() // speed and how long
+    val first = times[0]
+    if (first > GAP_MS) add(Kind.NO_SIGNAL, 0, first, 0, 0)
+    for (i in 1 until points.size) {
+        val a = points[i - 1]
+        val b = points[i]
+        val at = times[i - 1]
+        val bt = times[i]
+        val from = if (i == 1 && first <= GAP_MS) 0L else at
+        val dt = (bt - at) / 1000.0
+        val d = metres(a, b)
+        val late = bt - at > GAP_MS
+        if (late && d > MOVED_M) add(Kind.NO_SIGNAL, from, bt, i - 1, i)
+        else if ((a.v == 0.0 && !travels[i]) || (late && d / dt < STILL_SPEED)) add(Kind.STOPPED, from, bt, i - 1, i)
+        else {
+            val speed = if ((late || travels[i]) && dt > 0) d / dt else (a.v + b.v) / 2
+            speeds.add(speed to bt - at)
+            add(Kind.FLOWING, from, bt, i - 1, i, speed)
+        }
+    }
+    val last = times.last()
+    val n = points.size
+    if (points.last().v == 0.0) add(Kind.STOPPED, last, end, n - 1, n)
+    else if (end - last > GAP_MS) add(Kind.NO_SIGNAL, last, end, n - 1, n)
+    else if (spans.isNotEmpty()) spans.last().to = end
+    else add(Kind.FLOWING, 0, end, 0, n - 1)
+
+    // The median moving speed, by time
+    val half = speeds.sumOf { it.second }
+    var sum = 0L
+    var median = 0.0
+    for ((speed, time) in speeds.sortedBy { it.first }) {
+        sum += time
+        if (sum * 2 >= half) { median = speed; break }
+    }
+
+    // GPS drift: a short flick between two stops that ends where the first one stood
+    val pieces = ArrayList<Span>()
+    var k = 0
+    while (k < spans.size) {
+        val stop = pieces.lastOrNull()
+        if (stop != null && stop.kind == Kind.STOPPED && stop.to - stop.from >= STOP_MS && spans[k].kind == Kind.FLOWING) {
+            var m = k
+            while (m < spans.size && spans[m].kind == Kind.FLOWING) m++
+            val next = spans.getOrNull(m)
+            if (next != null && next.kind == Kind.STOPPED && next.to - next.from >= STOP_MS && spans[m - 1].to - spans[k].from < STOP_MS &&
+                metres(points[spans[k].a - 1], points[spans[m - 1].b]) <= DRIFT_M &&
+                (stop.a until next.b).all { metres(points[stop.a], points[it]) <= STAYED_M }
+            ) {
+                stop.to = next.to
+                stop.b = next.b
+                k = m + 1
+                continue
+            }
+        }
+        pieces.add(spans[k++])
+    }
+
+    val joined = ArrayList<Span>()
+    for (s in pieces) {
+        if (s.kind == Kind.STOPPED && s.to - s.from < STOP_MS) { s.kind = Kind.FLOWING; s.speed = 0.0 }
+        if (s.kind == Kind.FLOWING && s.speed < median / 2) s.kind = Kind.CRAWLING
+        val p = joined.lastOrNull()
+        if (p != null && p.kind == s.kind) p.to = s.to
+        else {
+            p?.next = s
+            s.prev = p
+            joined.add(s)
+        }
+    }
+
+    // Short moving stretches, shortest first. Moving neighbours are of the other kind, so all become one.
+    val short = TreeSet<Span>(compareBy<Span>({ it.to - it.from }, { it.from }))
+    fun offer(s: Span) {
+        if (s.moving && s.to - s.from < SHORT_MS && (s.prev?.moving == true || s.next?.moving == true)) short.add(s)
+    }
+    joined.forEach(::offer)
+    while (short.isNotEmpty()) {
+        val s = short.pollFirst()!!
+        val before = s.prev?.takeIf { it.moving }
+        val after = s.next?.takeIf { it.moving }
+        // Out of the set before their lengths change
+        before?.let { short.remove(it) }
+        after?.let { short.remove(it) }
+        val keep = before ?: s
+        val right = after ?: s
+        keep.kind = if (s.kind == Kind.CRAWLING) Kind.FLOWING else Kind.CRAWLING
+        keep.to = right.to
+        keep.next = right.next
+        keep.next?.prev = keep
+        offer(keep)
+    }
+    return Breakdown(generateSequence(joined.firstOrNull()) { it.next }.map { Stretch(it.kind, it.from / 1000.0, it.to / 1000.0) }.toList())
+}
+
+/** [parts] in seconds as whole counts of [unit] seconds, which add up to the whole count of their sum. Largest remainders first. */
+fun shares(parts: List<Double>, unit: Int): List<Int> {
+    val ms = parts.map { Math.round(it * 1000) }
+    val per = unit * 1000L
+    val out = ms.map { (it / per).toInt() }.toMutableList()
+    val left = (ms.sum() / per).toInt() - out.sum()
+    for (i in ms.indices.sortedByDescending { ms[it] % per }.take(left)) out[i]++
+    return out
+}
+
+/** A count from [shares]: "1:40" for seconds, "19", "<1" or "3 h 12" for minutes. */
+fun timeFigure(count: Int, inSeconds: Boolean): String =
+    if (inSeconds) String.format(Locale.US, "%d:%02d", count / 60, count % 60)
+    else if (count < 1) "<1"
+    else if (count < 60) "$count"
+    else String.format(Locale.US, "%d h %02d", count / 60, count % 60)
+
+fun timeHeading(totalSeconds: Double): String {
+    val inSeconds = totalSeconds < 600
+    val n = (totalSeconds / if (inSeconds) 1 else 60).toInt()
+    return "Where " + timeFigure(n, inSeconds) + (if (inSeconds) "" else if (n < 60) " minutes" else " min") + " went"
+}

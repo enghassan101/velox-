@@ -231,7 +231,7 @@ Verify:
 - Builder: `python tests/android.py rules` exits 0; `grep -rnE "Popup|WideLine|listOf\(85, 100|Version 5\.1" android/app/src/main/kotlin` finds nothing.
 - Main session (run C): all green. Compare the `velox-screens-looks` settings pictures with `design/1-settings.png` in dark and light. **Test build 1.** Owner [Ph]: confirms it no longer looks generic (M6); scale drag ticks and snaps; page does not resize under the finger; TalkBack adjusts both scales; largest text and 200% clip nothing. If the owner says no, release 1 stops here.
 
-### [ ] T9: Work out where the time of a trip went
+### [x] T9: Work out where the time of a trip went
 Covers: A7
 Depends on: none
 Files: `SRC/TripMath.kt`, `android/app/src/test/kotlin/com/hassanahmad/velox/TripMathTest.kt` (modify)
