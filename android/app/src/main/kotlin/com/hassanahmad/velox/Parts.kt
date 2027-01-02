@@ -9,7 +9,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -22,7 +21,6 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -238,10 +236,6 @@ fun RoundButton(glyph: Glyph, label: String, modifier: Modifier = Modifier, onCl
     }
 }
 
-/* ── Cards ── */
-@Composable
-fun Card(modifier: Modifier = Modifier, padding: Dp = 20.dp, content: @Composable ColumnScope.() -> Unit) =
-    Column(modifier.fillMaxWidth().clip(V.card).background(V.c.card).border(1.dp, V.c.line, V.card).padding(horizontal = padding), content = content)
 @Composable fun Rule() = Box(Modifier.fillMaxWidth().height(1.dp).background(V.c.line))
 @Composable fun Gap(h: Int) = Spacer(Modifier.height(h.dp))
 

@@ -123,12 +123,24 @@ def night(on):
 winding = False
 
 
-def drive(first, last, pace=30):
-    """One fix every 19 m or so, heading east: straight at one speed in knots, or winding for the pictures."""
+def fix(step, knots):
+    lat = 31.5 + .0004 * math.sin(step * .55) if winding else 31.5
+    adb("emu", "geo", "fix", f"{74.01 + step * 0.0002:.4f}", f"{lat:.6f}", "130", "12", f"{knots:.0f}")
+    time.sleep(1.2)
+
+
+def drive(first, last, pace=30, crawl=None):
+    """One fix every 19 m or so, heading east: straight at one speed in knots, or winding for the pictures.
+    A crawl is a slow speed of its own, also when winding."""
     for step in range(first, last + 1):
-        lat, knots = (31.5 + .0004 * math.sin(step * .55), 34 + 14 * math.sin(step * .8)) if winding else (31.5, pace)
-        adb("emu", "geo", "fix", f"{74.01 + step * 0.0002:.4f}", f"{lat:.6f}", "130", "12", f"{knots:.0f}")
-        time.sleep(1.2)
+        fix(step, crawl or (34 + 14 * math.sin(step * .8) if winding else pace))
+
+
+def stand(step, seconds):
+    """Stands still where that step is."""
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        fix(step, 0)
 
 
 def recording():
@@ -447,11 +459,12 @@ def suite_drive():
 
     # Hold to stop saves the trip, opens it and ends the service; back closes the page
     hold_to_stop()
-    wait_for("Total")
+    wait_for("Tap to rename")
     assert not recording()
     time.sleep(1)
     shot("8-trip")
     assert not visible(*DRIVE), "Drive controls reachable under the trip page"
+    scroll_to("Total", low=815)
     back()
     wait_for("Last trip")
 
@@ -462,7 +475,7 @@ def suite_drive():
     # A double tap opens one page, so one back is back at the list
     x, y = centre(wait_for("M · "))
     adb("shell", f"input tap {x} {y}; input tap {x} {y}")
-    wait_for("Total")
+    wait_for("Tap to rename")
     back()
     wait_for("1 trip ·")
     assert not any("Tap to rename" in v for v, _ in nodes()), "A double tap on a trip leaves a page open after one back"
@@ -488,8 +501,8 @@ def suite_drive():
 
     # Deleting takes two taps
     tap("X9")
-    scroll_to("Delete", low=815)
-    tap("Delete", True)
+    scroll_to("Delete trip", low=815)
+    tap("Delete trip", True)
     tap("Tap again to delete")
     wait_for("1 trip ·")
 
@@ -543,17 +556,23 @@ def suite_upgrade():
     assert len(before) == 3 and all(m in after for m in before[:-1]), "Distances changed"  # the largest is the total
     tap("Q7")
     wait_for("mph")
+    stats = wait_for("Distance", True)[1]
+    left, top, right, bottom = wait_for("Route of the trip")
+    assert wait_for("Distance", True)[1] == stats, "The page moved when the route arrived"
     time.sleep(1)
     shot("new-trip")
-    left, top, right, bottom = wait_for("Route coloured by speed")
-    colours = {pixel(x, (top + bottom) // 2) for x in range(left + 40, right - 40, 60)}
-    assert len(colours) > 1, "The route is empty"
+    raw = screen()
+    bare = pixel(left, top, raw)
+    inked = [x for x in range(left, right) for y in range(top, bottom) if pixel(x, y, raw) != bare]
+    first, fifth = left + (right - left) / 10, (right - left) * .8 / 5
+    slices = [sum(first + n * fifth <= x < first + (n + 1) * fifth for x in inked) for n in range(5)]
+    assert len(inked) > 300 and all(slices), f"The route is empty: {len(inked)} pixels, {slices} in its fifths"
     back()
 
     # Deleted trips stay deleted: the old copy is only read once
     tap("Q7")
-    scroll_to("Delete", low=815)
-    tap("Delete", True)
+    scroll_to("Delete trip", low=815)
+    tap("Delete trip", True)
     tap("Tap again to delete")
     wait_for("2 trips")
     adb("shell", "am", "force-stop", package)
@@ -570,7 +589,7 @@ def suite_rules():
     durations = lambda n: n in (100, 150, 250, 300)
     grid = lambda n: n == 2 or n % 4 == 0
     wrong = []
-    for name in ("Settings.kt", "Controls.kt", "Customize.kt"):
+    for name in ("Settings.kt", "Controls.kt", "Customize.kt", "TripPage.kt"):
         with open(SOURCES + name, encoding="utf-8") as file:
             # Comments and strings become blanks, so that line numbers stay
             code = re.sub(ignored, lambda m: re.sub(r"[^\n]", " ", m[0]), file.read())
@@ -652,7 +671,12 @@ def suite_looks():
     print("Cold starts with a status bar:", shown, "and stuck on one swipe:", stuck)
     assert not shown, f"The status bar shows after launch {shown}"
     assert not stuck, f"One swipe up does not leave the app after launch {stuck}"
-    record(0, 17)
+    # A drive with a stop and a crawl, for the trip page
+    record(0, 8)
+    stand(8, 14)
+    drive(9, 30)
+    drive(31, 50, crawl=8)
+    drive(51, 53)
     shot("dial-classic")
     assert bar_hidden(), "The status bar shows while driving"
     tap("Speed ")
@@ -660,9 +684,29 @@ def suite_looks():
     shot("dial-minimal")
     tap("Speed ")
     hold_to_stop()
-    wait_for("Total")
+    wait_for("Tap to rename")
     time.sleep(1)
     shot("trip-dark")
+    wait_for("Where ")
+    wait_for("Flowing", True)
+    wait_for("1 stop", True)
+    wait_for("Longest stop")
+    scroll_to("Speed over time", exact=False, low=815)
+    left, top, right, bottom = wait_for("Speed over time")
+    y, start, end = (top + bottom) // 2, left + (right - left) // 2, left + (right - left) * 7 // 10  # clear of the stop
+    finger = lambda action, x: adb("shell", "input", "motionevent", action, str(x), str(y))
+    # The finger rests after its move: the screen can't be read while things change
+    finger("DOWN", start)
+    try:
+        for x in ((start + end) // 2, end):
+            finger("MOVE", x)
+        time.sleep(1)
+        shot("graph-held")
+        assert any(" \u00b7 " in v for v, _ in nodes()), "No readout under the finger"
+    finally:
+        finger("UP", end)
+    wait_for("Longest stop")
+    scroll_top()
     # A held button fills; at rest it is bare page. Letting go goes back
     left, top, _, bottom = wait_for("Back", True)
     inside, middle = left + 8, (top + bottom) // 2  # in the circle, clear of the icon
@@ -670,7 +714,7 @@ def suite_looks():
     assert pixel(inside, middle, rest) == pixel(8, middle, rest), "Back is filled at rest"
     assert pixel(inside, middle, down) != pixel(8, middle, down), "Back does not fill while held"
     tap("Last trip")
-    wait_for("Total")
+    wait_for("Tap to rename")
     time.sleep(1)
     swipe(206, 700, 206, 100, 900)
     time.sleep(1)
@@ -830,7 +874,7 @@ def suite_looks():
     drive(15, 17)
     shot("dial-ticks-light")
     hold_to_stop()
-    wait_for("Total")
+    wait_for("Tap to rename")
     time.sleep(1)
     shot("trip-light")
     back()

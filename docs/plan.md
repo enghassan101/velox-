@@ -277,7 +277,7 @@ Verify:
 - Builder: `grep -nE "fun (breakdown|shares)" android/app/src/main/kotlin/com/hassanahmad/velox/TripMath.kt` finds both; `git diff --stat` shows only these two files for this task.
 - Main session (run D): unit tests green in `package`.
 
-### [ ] T10: New trip page layout in its own file, steady while loading
+### [x] T10: New trip page layout in its own file, steady while loading
 Covers: M4, M12, A7
 Depends on: T5
 Files: `SRC/TripPage.kt` (create), `SRC/Trips.kt` (modify), `tests/android.py` (modify)
@@ -292,7 +292,7 @@ Verify:
 - Builder: `python -m py_compile tests/android.py`; `grep -nE "fun (TripPage|Graph|Route)\b" android/app/src/main/kotlin/com/hassanahmad/velox/Trips.kt` finds nothing.
 - Main session (run D): `drive`, `upgrade`, `looks` green.
 
-### [ ] T11: Route with stops, and "Where N minutes went"
+### [x] T11: Route with stops, and "Where N minutes went"
 Covers: A7, X4
 Depends on: T9, T10
 Files: `SRC/TripPage.kt`, `SRC/Theme.kt`, `tests/android.py` (modify)
@@ -308,7 +308,7 @@ Verify:
 - Builder: `python -m py_compile tests/android.py`; `grep -rn "ramp(" android/app/src/main/kotlin` finds nothing.
 - Main session (run D): `looks` and `upgrade` green; trip pictures match `design/3-trip.png` in dark and light.
 
-### [ ] T12: The graph shows stops and crawling, and scrubbing shows where
+### [x] T12: The graph shows stops and crawling, and scrubbing shows where
 Covers: A7, A2, M5, M12
 Depends on: T11
 Files: `SRC/TripPage.kt`, `tests/android.py` (modify)
