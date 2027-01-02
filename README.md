@@ -37,23 +37,24 @@ The app uses the package ID `com.hassanahmad.velox.preview`, so it installs next
 
 ## Customize
 
-**Settings > Customize** has every part of the look, with a search field on top:
+**Settings > Customize** has every part of the look. The dial at the top is the real one and follows each choice:
 
-- **Colour**: theme (System follows the phone, or fixed Light or Dark), eight accents plus a custom one, three backgrounds (Black, Carbon, Ink; White, Paper, Mist in light), and a glow behind the dial, off unless you want it.
-- **Shape**: corner rounding from 0 to 40 dp, and the Velox or the phone's own font.
-- **Drive**: four dials (Classic, Arc, Ticks, Minimal), dial range, three start controls (Ring, Pill, Slide), and what the drive screen shows.
+- **Dial**: Classic, Arc, Ticks or Minimal.
+- **Colour**: eight accents plus a custom one, a theme (System follows the phone, or fixed Light or Dark), three backgrounds (Black, Carbon, Ink; White, Paper, Mist in light), and a glow behind the dial, off unless you want it.
+- **Shape**: corners from square to round, and the Velox or the phone's own font.
+- **Drive screen**: how far the dial goes, three ways to start (Ring, Pill, Slide), and what the screen shows.
 
-**Settings > Text and display** has text size, a scale from 50% to 200% for the whole app, and reduced motion.
+**Settings** also sets the text size and the size of everything from 50% to 200%, and **Reduce motion** turns movement off.
 
 Red is kept for the speed alert, whatever the accent.
 
 ## Speed alert
 
-Set a speed in **Settings > Driving**. Above it the dial turns red and says so in words, such as **Over 80**, and the phone buzzes twice. It buzzes with another app in front or the phone on silent too, unless you turn off **Haptics**. It warns again once you have slowed down and pass the limit another time.
+Slide the scale at the top of **Settings**. Above that speed the dial turns red and says so in words, such as **Over 80**, and the phone buzzes twice. It buzzes with another app in front or the phone on silent too, unless you turn off **Haptics**. It warns again once you have slowed down and pass the limit another time.
 
 ## Pinned speed
 
-Velox can keep the current speed in sight when you leave it during a trip. Choose how in Settings:
+Velox can keep the current speed in sight when you leave it during a trip. Choose how under **Speed in other apps** in Settings:
 
 - **Bar**: a live chip in the status bar (Android 16 or later). Android decides where it sits and when it shrinks to an icon.
 - **Float**: a small picture in picture window over other apps, no permission needed. For an even smaller pill, tap **Set up** in Settings: Android locks the *display over other apps* permission for apps installed outside the Play Store until you choose **App info > ⋮ > Allow restricted settings**. The pill can be dragged anywhere, shows the limit in red above the speed alert and opens Velox when tapped.
@@ -65,7 +66,8 @@ Tap **HUD** next to the stop button during a trip and lay the phone flat under t
 
 ## Trips
 
-- Stopping a trip saves it and opens it: route coloured by speed, speed over time with the top speed and the trip time at its edges (drag across it to find the spot on the route), distance, average, top speed, highest point, moving and total time.
+- Stopping a trip saves it and opens it. The page shows where the time went: how long you were flowing, crawling and stopped, on the route and on a graph of the speed. Crawling means under half of your usual speed on that trip. Touch a stop to see how long it was and where, or drag across the graph to follow the trip. Time without GPS is shown as **No signal**, not as a stop.
+- Below are distance, average, top speed, highest point and total time. Older trips get the same page.
 - Tap the name or the pencil to rename a trip. Trips can also be deleted and exported as GPX. Trips under 50 m are not kept.
 - Routes are drawn without a street map. Uninstalling the app deletes the trips, so export what you want to keep.
 - A foreground service records, so routes have no gaps with the screen off or another app in front.
@@ -76,12 +78,14 @@ Tap **HUD** next to the stop button during a trip and lay the phone flat under t
 | Path | What it is |
 | --- | --- |
 | `android/` | The Android app: Kotlin and Jetpack Compose |
-| `android/app/src/main/kotlin/.../TripMath.kt` | Speed, distance and moving time from GPS fixes, plain Kotlin |
+| `android/app/src/main/kotlin/.../TripMath.kt` | Speed, distance, and where the time of a trip went, plain Kotlin |
 | `android/app/src/main/kotlin/.../Engine.kt` | The trip in progress and the saved ones |
 | `android/app/src/main/kotlin/.../TripStore.kt` | Trips on disk, the crash-safe trip log, GPX |
 | `android/app/src/main/kotlin/.../WebImport.kt` | Brings trips over from the web based 4.x app, once |
 | `android/app/src/main/kotlin/.../Dial.kt` | The dials and their movement |
+| `android/app/src/main/kotlin/.../TripPage.kt` | A saved trip: its route, times and graph |
 | `android/app/src/main/kotlin/.../Customize.kt` | The Customize page |
+| `docs/` | Spec, design and plan of version 5.2 |
 | `tests/android.py` | Emulator tests: a drive, the update from 4.2.1, a picture of every style, and what must hold while driving |
 | `index.html`, `sw.js`, `manifest.json` | The web version |
 | `tests/dashboard.py` | Browser test of the web version |

@@ -350,7 +350,7 @@ Verify:
 - Builder: `python -c "import struct;d=open('fastlane/metadata/android/en-US/images/icon.png','rb').read();assert d[:8]==b'\x89PNG\r\n\x1a\n' and struct.unpack('>II',d[16:24])==(512,512)"` exits 0; open the image and compare with `docs/design/5-logo-final.png`; `grep -n "images/icon.png" README.md` finds one line.
 - Main session (run E): green. **Test build 3.** Owner [Ph]: launcher and themed icon recognisable; airplane mode with location on, nothing missing; 150%, 200%, largest text, landscape; the P0 actions repeated (A5).
 
-### [ ] T15: Version 5.2.0 and release texts
+### [x] T15: Version 5.2.0 and release texts
 Covers: A6, L1
 Depends on: T14, T21, owner's yes on test build 3
 Files: `android/app/build.gradle.kts`, `README.md` (modify), `fastlane/metadata/android/en-US/changelogs/50200.txt` (create), pictures in `fastlane/metadata/android/en-US/images/phoneScreenshots/` and `screenshots/app-*.png` (replace from run E artifacts)

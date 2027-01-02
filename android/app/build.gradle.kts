@@ -15,8 +15,8 @@ android {
         if (System.getenv("VELOX_KEY_ALIAS") != "velox-preview") applicationId = "com.hassanahmad.velox"
         minSdk = 26
         targetSdk = 37
-        versionCode = 50100
-        versionName = "5.1.0"
+        versionCode = 50200
+        versionName = "5.2.0"
     }
     if (keyFile.isNotEmpty()) signingConfigs.create("velox") {
         storeFile = file(keyFile)

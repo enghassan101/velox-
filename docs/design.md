@@ -271,7 +271,7 @@ Order:
 5. Readout line, 24 tall (18/600).
 6. Graph, 132 tall. Start and end clock times (14 `text2`) under it.
 7. Hairline. Distance, Average, Top speed (label 14, figure 32).
-8. Hairline. Highest point, Moving, Total, same style.
+8. Hairline. Highest point, Total, same style. Moving only for a trip without a route: otherwise the time figures above say it, and two counts of it would differ by seconds.
 9. Rows: "Export GPX", then "Delete trip" in `bad`.
 
 Rename: the pencil focuses the name and turns into a check (the 5.1 logic).

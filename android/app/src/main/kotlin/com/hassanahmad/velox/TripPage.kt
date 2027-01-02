@@ -254,7 +254,7 @@ fun TripPage(meta: TripMeta, padding: PaddingValues, export: (TripMeta, List<Pt>
                     Box(Modifier.clearAndSetSemantics {}) { Figure("Total", total, "") }
                     val high = loaded?.top
                     Figure("Highest point", high?.let { Math.round(it * unit.perM).toString() } ?: "--", if (high != null) unit.alt else "")
-                    Figure("Moving", moving, "")
+                    if (!hasRoute) Figure("Moving", moving, "") // else told above, where stops are judged more closely
                     Figure("Total", total, "")
                 }
                 Gap(24)

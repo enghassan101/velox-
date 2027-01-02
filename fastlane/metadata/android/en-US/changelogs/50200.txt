@@ -1,0 +1,5 @@
+Trips show where the time went: flowing, crawling and stopped
+New Settings and Customize, with a speed alert you set on a scale
+Tabs, pages and sheets follow your finger
+New logo
+Fixed: a tap on the empty Trips page could start a trip

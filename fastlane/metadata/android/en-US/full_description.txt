@@ -8,7 +8,8 @@ Drive
 * When the GPS signal is lost it says so and never shows a false 0
 
 Trips
-* Route coloured by speed, with a graph you can drag across
+* See where the time went: flowing, crawling and stopped, on the route and on a graph you can drag across
+* Touch a stop to see how long it was and where
 * Rename, delete and export as GPX
 * Recording continues with the screen off
 * A trip cut short by a crash is saved on the next launch
