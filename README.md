@@ -1,3 +1,5 @@
+<img src="fastlane/metadata/android/en-US/images/icon.png" width="96" alt="Velox">
+
 # Velox GPS Speedometer
 
 A precise, minimal GPS speedometer. Live speed, trip distance, average and top speed, altitude, heading and trip time, straight from the phone's satellite positioning. Every trip is saved with its route, on the device only.

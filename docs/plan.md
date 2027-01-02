@@ -339,7 +339,7 @@ Verify:
 - Builder: `grep -rnE "M30 38H40\.8|M69\.2 30H80" android/app/src/main` finds nothing.
 - Main session (run E): pictures match `design/5-logo-final.png` in the header, on the launcher and with Pill start.
 
-### [ ] T14: Same mark for stores and README
+### [x] T14: Same mark for stores and README
 Covers: A8
 Depends on: T13
 Files: `fastlane/metadata/android/en-US/images/icon.png` (replace), `README.md` (modify)
