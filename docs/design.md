@@ -84,7 +84,7 @@ Changed on 2027-01-01: the owner asked for more life in the movement. Things tha
 - **Pages** (trip, Customize): slide in from the right over the page below, which moves a quarter of the width to the left, and back the same way.
 - **Slide to start:** a tap on it moves the handle a little and lets it spring back, to show what to do.
 - Until the spring task (T23) is done, the four lengths 100, 150, 250 and 300 ms of the first version of this file apply.
-- **Back gesture, page:** x = progress x half the width, to the right for a swipe from either edge. Behind it, a black scrim at 32% x (1 - progress). Release continues to fully closed on the page spring. Cancel returns on the settle spring.
+- **Back gesture, page:** x = progress x half the width, to the right for a swipe from either edge. Behind it, the black scrim follows the page: 32% when it is fully open. Release continues to fully closed on the page spring. Cancel returns on the settle spring.
 - **Back gesture, sheet:** it moves down by progress x half its height, and the scrim fades with it.
 - **Sheets:** a drag anywhere moves the sheet when its content is at the top. Otherwise the content scrolls first. Release closes if dragged more than a third of its height or flicked faster than 800 dp/s. If not, it returns on the settle spring. The scrim follows the position.
 - **Interruption:** a finger, back or another tab takes over from the current position. A touch during the opening animation finishes it and starts nothing.

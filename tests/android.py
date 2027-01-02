@@ -141,8 +141,16 @@ def shot(name):
         subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=out, timeout=40, check=True)
 
 
+forgiven = []
+
+
 def swipe_home(app=package):
-    """One swipe up from the bottom edge. True once the app has left the front."""
+    """One swipe up from the bottom edge. True once the app has left the front.
+
+    A swipe that Velox keeps from Android never reaches the home screen app. Now and then that app gets the swipe, starts
+    going home and cancels it by itself, in any app. That is allowed for Velox once in a run, and the next swipe must work.
+    """
+    began = adb("shell", "date", "+%m-%d_%H:%M:%S.000").strip().replace("_", " ")
     swipe(206, 847, 206, 400, 120)
     deadline = time.monotonic() + 15  # the home screen can be slow to load, but it gets one swipe only
     while in_front(app) and time.monotonic() < deadline:
@@ -151,6 +159,11 @@ def swipe_home(app=package):
         return True
     print("Stuck in", app, "\n".join(line.strip() for line in adb("shell", "dumpsys", "window").splitlines() if re.search(r"mCurrentFocus|mFocusedApp|mTopFullscreen", line)))
     print("\n".join(line for line in adb("logcat", "-d", "-t", "1500").splitlines() if re.search(r"TouchInteraction|EdgeBack|InputMonitor|OverviewProxy|SwipeUp|WindowInsets|InsetsController|Launcher|ANR", line))[-6000:])
+    log = adb("logcat", "-d", "-T", began)
+    if app == package and not forgiven and "LauncherSwipeHandler" in log and "onTransitionCancelled" in log:
+        forgiven.append(app)
+        print("Android got this swipe and cancelled it by itself. Swiping once more")
+        return swipe_home(app)
     return False
 
 

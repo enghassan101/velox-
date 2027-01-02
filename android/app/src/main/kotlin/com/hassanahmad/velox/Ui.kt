@@ -1,6 +1,7 @@
 package com.hassanahmad.velox
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
@@ -103,6 +104,7 @@ import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -151,7 +153,43 @@ fun VeloxApp(ui: Ui, activity: MainActivity, sky: Sky) {
     LaunchedEffect(ui.hud) { activity.hudChanged(ui.hud) }
     LaunchedEffect(engine.tracking, prefs.wake, ui.hud) { activity.keepAwake(engine.tracking && prefs.wake || ui.hud) }
     LaunchedEffect(engine.tracking) { activity.pinChanged(); if (!engine.tracking) ui.hud = false }
-    BackHandler { if (!ui.back()) activity.leave() }
+    // 0 closed, 1 open
+    val customAt = rememberPosition(ui.customize)
+    val tripAt = rememberPosition(ui.trip != null)
+    val sheetAt = rememberPosition(ui.sheet.isNotEmpty())
+    // The page or sheet that back closes next
+    fun top() = when {
+        ui.hud -> null
+        ui.sheet.isNotEmpty() -> sheetAt
+        ui.trip != null -> tripAt
+        ui.customize -> customAt
+        else -> null
+    }
+    BackHandler(top() == null) { if (!ui.back()) activity.leave() }
+    val scope = rememberCoroutineScope()
+    val home = settleSpring<Float>(.001f)
+    // A back swipe takes it along, by half its size at the most
+    PredictiveBackHandler(top() != null) { progress ->
+        val at = top()
+        var from: Float? = null // where it stood when the swipe first moved it
+        fun putBack() {
+            val open = at === sheetAt && ui.sheet.isNotEmpty() || at === tripAt && ui.trip != null || at === customAt && ui.customize
+            if (at != null && from != null && open) scope.launch { at.animateTo(1f, home) }
+        }
+        try {
+            progress.collect { event ->
+                if (at != null && top() === at) {
+                    val start = from ?: at.value.also { from = it }
+                    at.snapTo((start - event.progress / 2).coerceAtLeast(0f))
+                }
+            }
+            // The movement to closed starts where the finger left it
+            if (top() === at) ui.back() else putBack()
+        } catch (e: CancellationException) {
+            putBack()
+            throw e
+        }
+    }
     // Kept here, so a tab is found as it was left
     val settings = rememberScrollState()
     val trips = rememberLazyListState()
@@ -200,10 +238,8 @@ fun VeloxApp(ui: Ui, activity: MainActivity, sky: Sky) {
         val slide = way[0]
         val position = animateFloatAsState(slide.goal, pageSpring(.001f))
         here[0] = position
-        // 0 closed, 1 open
-        val customAt = rememberPosition(ui.customize)
-        val tripAt = rememberPosition(ui.trip != null)
-        val sheetAt = rememberPosition(ui.sheet.isNotEmpty())
+        // A covered page is not read out
+        val hidden = if (covered) Modifier.clearAndSetSemantics {} else Modifier
         val room = maxWidth
         // The tabs and the nav move and darken as one page under Customize and the trip page
         Box(Modifier.fillMaxSize().stacked({ 1f }) { max(customAt.value, tripAt.value).coerceIn(0f, 1f) }) {
@@ -212,11 +248,11 @@ fun VeloxApp(ui: Ui, activity: MainActivity, sky: Sky) {
                     // Drive stays composed below every other screen: a screen reader must not reach it there.
                     // While another tab hides it, its own animations stand still
                     0 -> CompositionLocalProvider(LocalStill provides (LocalStill.current || !seen)) {
-                        Box(Modifier.fillMaxSize().padding(PaddingValues(left, top, right + rail, foot)).then(if (covered) Modifier.clearAndSetSemantics {} else Modifier)) { Drive(ui.motion, act) }
+                        Box(Modifier.fillMaxSize().padding(PaddingValues(left, top, right + rail, foot)).then(hidden)) { Drive(ui.motion, act) }
                         SkipOpening(ui.motion)
                     }
-                    1 -> Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures {} }.nestedScroll(hide)) { Trips(trips, page, ui::open) }
-                    else -> Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures {} }.nestedScroll(hide)) {
+                    1 -> Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures {} }.nestedScroll(hide).then(hidden)) { Trips(trips, page, ui::open) }
+                    else -> Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures {} }.nestedScroll(hide).then(hidden)) {
                         // Drawn anew when the app comes back: permissions may have changed in the phone's settings
                         key(ui.returns) { Settings(settings, page, activity, { haptics.open(); ui.customize = true }, { haptics.open(); ui.sheet = "pill" }) }
                     }
@@ -228,7 +264,7 @@ fun VeloxApp(ui: Ui, activity: MainActivity, sky: Sky) {
             }
             if (ui.customize || ui.trip != null) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures {} })
         }
-        Side(ui.customize, customAt, ui.trip != null, { tripAt.value.coerceIn(0f, 1f) }) { Customize(detail) { ui.back() } }
+        Side(ui.customize, customAt, ui.trip != null || ui.sheet.isNotEmpty(), { tripAt.value.coerceIn(0f, 1f) }) { Customize(detail) { ui.back() } }
         val trip = remember { mutableStateOf<TripMeta?>(null) }
         ui.trip?.let { trip.value = it } // kept while it slides out
         Side(ui.trip != null, tripAt, false, { 0f }) { trip.value?.let { key(it.id) { TripPage(it, detail, activity::export) { ui.back() } } } }
@@ -334,12 +370,12 @@ private fun Modifier.stacked(at: () -> Float, over: () -> Float) = layout { item
     drawRect(Color.Black, alpha = .32f * over())
 }
 
-/** A page over the tabs, and no touch falls through it. While it closes it takes none either and is not read out. */
+/** A page over the tabs, and no touch falls through it. While it closes or is covered it takes none and is not read out. */
 @Composable
 private fun Side(on: Boolean, at: Animatable<Float, AnimationVector1D>, covered: Boolean, over: () -> Float, content: @Composable () -> Unit) {
     val there by remember(at) { derivedStateOf { at.value > 0f } }
     if (!on && !there) return
-    Box(Modifier.fillMaxSize().stacked({ at.value.coerceIn(0f, 1f) }, over).pointerInput(Unit) { detectTapGestures {} }.then(if (on) Modifier else Modifier.clearAndSetSemantics {})) {
+    Box(Modifier.fillMaxSize().stacked({ at.value.coerceIn(0f, 1f) }, over).pointerInput(Unit) { detectTapGestures {} }.then(if (on && !covered) Modifier else Modifier.clearAndSetSemantics {})) {
         content()
         if (!on || covered) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures {} })
     }

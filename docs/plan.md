@@ -429,7 +429,7 @@ Verify:
 - Builder: `python -m py_compile tests/android.py`.
 - Main session (run H): `drive` green. Owner [Ph]: movement starts at once, settles fast, reverses without a jump.
 
-### [ ] T20: Pages and sheets follow the back gesture
+### [x] T20: Pages and sheets follow the back gesture
 Covers: A3
 Depends on: T2
 Files: `SRC/Ui.kt` (modify)
